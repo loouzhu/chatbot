@@ -14,7 +14,17 @@ import { useNavigate } from "react-router-dom";
 
 // 管理侧边栏开关state
 export const useSidebar = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => window.matchMedia("(min-width: 761px)").matches,
+  );
+
+  useEffect(() => {
+    const wideScreen = window.matchMedia("(min-width: 761px)");
+    const updateSidebar = () => setSidebarOpen(wideScreen.matches);
+    wideScreen.addEventListener("change", updateSidebar);
+    return () => wideScreen.removeEventListener("change", updateSidebar);
+  }, []);
+
   return { sidebarOpen, setSidebarOpen };
 };
 

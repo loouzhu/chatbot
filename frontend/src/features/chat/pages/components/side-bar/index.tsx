@@ -4,9 +4,10 @@ import {
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
+  FormOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
-  PlusOutlined,
+  MenuUnfoldOutlined,
   RobotOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -16,16 +17,17 @@ import type { ChatHistoryItem } from "@chat/types";
 import {
   useDeleteConversation,
   useRenameConversation,
-  useSidebar,
 } from "@chat/hooks/useChat";
 import { useMessageApi } from "@/app/context";
 import styles from "./index.module.less";
 
 interface SideBarProps {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  onStartNewChat: () => void | Promise<void>;
+  isCreatingConversation: boolean;
   history: ChatHistoryItem[];
   isHistoryLoading: boolean;
-  isCreatingConversation: boolean;
-  onStartNewChat: () => void | Promise<void>;
   generatingConversationId?: string;
   onDeleteCurrentConversation: () => void | Promise<void>;
 }
@@ -33,13 +35,14 @@ interface SideBarProps {
 const MAX_TITLE_LENGTH = 64;
 
 export function SideBar({
-  history,
-  isCreatingConversation,
+  sidebarOpen,
+  onToggleSidebar,
   onStartNewChat,
+  isCreatingConversation,
+  history,
   generatingConversationId,
   onDeleteCurrentConversation,
 }: SideBarProps) {
-  const { sidebarOpen, setSidebarOpen } = useSidebar();
   const { conversation_id } = useParams();
   const currentConversationId = useRef(conversation_id);
   const messageApi = useMessageApi();
@@ -109,6 +112,7 @@ export function SideBar({
 
   return (
     <aside
+      id="chat-sidebar"
       className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ""}`}
       aria-label="对话侧边栏"
     >
@@ -120,22 +124,26 @@ export function SideBar({
           <span>BlueChat</span>
         </div>
         <Button
-          className={styles.iconButton}
+          className={styles.sidebarToggle}
           type="text"
-          icon={<MenuFoldOutlined />}
-          aria-label="收起侧边栏"
-          title="收起侧边栏"
-          onClick={() => setSidebarOpen(false)}
+          icon={sidebarOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+          aria-controls="chat-sidebar"
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? "收起侧边栏" : "展开侧边栏"}
+          title={sidebarOpen ? "收起侧边栏" : "展开侧边栏"}
+          onClick={onToggleSidebar}
         />
       </div>
 
       <Button
         className={styles.newChatButton}
-        icon={<PlusOutlined />}
+        icon={<FormOutlined />}
         disabled={isCreatingConversation}
+        aria-label="新建对话"
+        title="新建对话"
         onClick={() => void onStartNewChat()}
       >
-        新建对话
+        {sidebarOpen && <span>新对话</span>}
       </Button>
 
       <div className={styles.historySection}>

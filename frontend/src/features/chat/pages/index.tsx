@@ -1,9 +1,9 @@
-import { PlusOutlined, RobotOutlined } from "@ant-design/icons";
-import { Button } from "antd";
+import { RobotOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   useChatStream,
   useInput,
+  useSidebar,
   useStartNewChat,
   useGetAllChatHistory,
   useGetOneChatHistory,
@@ -16,6 +16,7 @@ import { SideBar } from "./components/side-bar";
 export function ChatPanel() {
   const { conversation_id } = useParams();
   const navigate = useNavigate();
+  const { sidebarOpen, setSidebarOpen } = useSidebar();
   const { input, setInput } = useInput();
   const {
     sendStreamMessage,
@@ -56,10 +57,12 @@ export function ChatPanel() {
   return (
     <main className={styles.chatPage}>
       <SideBar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((open) => !open)}
+        onStartNewChat={handleStartNewChat}
+        isCreatingConversation={isCreatingConversation || isPending}
         history={history}
         isHistoryLoading={isHistoryLoading}
-        isCreatingConversation={isCreatingConversation || isPending}
-        onStartNewChat={handleStartNewChat}
         generatingConversationId={activeConversationId}
         onDeleteCurrentConversation={() => {
           setInput("");
@@ -68,21 +71,13 @@ export function ChatPanel() {
       />
       <section className={styles.mainPanel} aria-label="BlueChat 智能对话">
         <header className={styles.chatHeader}>
-          <Button className={styles.headerTitle}>
-            <RobotOutlined aria-hidden="true" />
-            <span>BlueChat</span>
-            <small>AI 助手</small>
-          </Button>
-          <Button
-            className={styles.headerNewChat}
-            icon={<PlusOutlined />}
-            disabled={isCreatingConversation || isPending}
-            aria-label="新建对话"
-            title="新建对话"
-            onClick={handleStartNewChat}
-          >
-            <span>新对话</span>
-          </Button>
+          <div className={styles.headerLeading}>
+            <div className={styles.headerTitle}>
+              <RobotOutlined aria-hidden="true" />
+              <span>BlueChat</span>
+              <small>AI 助手</small>
+            </div>
+          </div>
         </header>
 
         <ChatWindow
