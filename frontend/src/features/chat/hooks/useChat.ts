@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ChatHistoryItem,
   ChatMessage,
   Conversation,
   SendMessageRequest,
@@ -228,6 +229,9 @@ export const useChatStream = () => {
     sendStreamMessage,
     stopGenerateMessage,
     isPending: sendMutation.isPending,
+    activeConversationId: sendMutation.isPending
+      ? sendMutation.variables?.conversation_id
+      : undefined,
   };
 };
 
@@ -260,6 +264,56 @@ export const useGetAllChatHistory = () => {
 export const useGetOneChatHistory = (conversationId: string) => {
   return useQuery({
     queryKey: ["chatHistory", conversationId],
-    queryFn: () => chatApi.getOneChatHistory(conversationId),
+    queryFn: ({ signal }) => chatApi.getOneChatHistory(conversationId, signal),
+    enabled: Boolean(conversationId),
+  });
+};
+
+export const useRenameConversation = () => {
+  const queryClient = useQueryClient();
+  const messageApi = useMessageApi();
+  const historyKey = ["chatHistory"];
+
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      chatApi.renameConversation(id, title),
+    onSuccess: async (_data, { id, title }) => {
+      await queryClient.cancelQueries({ queryKey: historyKey, exact: true });
+      queryClient.setQueryData<ChatHistoryItem[]>(historyKey, (history) =>
+        history?.map((item) => (item.id === id ? { ...item, title } : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: historyKey, exact: true });
+    },
+    onError: (error) => {
+      messageApi.error(getErrorMessage(error));
+    },
+  });
+};
+
+export const useDeleteConversation = (
+  onDeleted: (id: string) => void | Promise<void>,
+) => {
+  const queryClient = useQueryClient();
+  const messageApi = useMessageApi();
+  const historyKey = ["chatHistory"];
+
+  return useMutation({
+    mutationFn: (id: string) => chatApi.deleteConversation(id),
+    onSuccess: async (_data, id) => {
+      const detail = { queryKey: ["chatHistory", id], exact: true };
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: historyKey, exact: true }),
+        queryClient.cancelQueries(detail),
+      ]);
+      await onDeleted(id);
+      queryClient.removeQueries(detail);
+      queryClient.setQueryData<ChatHistoryItem[]>(historyKey, (history) =>
+        history?.filter((item) => item.id !== id),
+      );
+      void queryClient.invalidateQueries({ queryKey: historyKey, exact: true });
+    },
+    onError: (error) => {
+      messageApi.error(getErrorMessage(error));
+    },
   });
 };

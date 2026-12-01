@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from app.core.exceptions import AppException
 from app.db.session import SessionLocal
-from app.features.chat.constant import MessageRole, MessageStatus
+from app.features.chat.constant import DEFAULT_CONVERSATION_TITLE, MessageRole, MessageStatus
 from app.features.chat.context import valid_context, valid_context_with_window
 from app.features.chat.llm_events import (
     Completed,
@@ -203,7 +203,9 @@ class ChatService:
         history = await self.repository.get_history_messages(conversation_id)
         if not history:
             await self.repository.set_title(
-                title=new_user_content[:20], conversation_id=conversation_id
+                conversation_id=conversation_id,
+                title=new_user_content[:20],
+                only_if_default=True,
             )
         await self.repository.add_message(new_db_user_message)
         history = await self.repository.get_history_messages(conversation_id)
@@ -262,7 +264,9 @@ class ChatService:
         return memory_message, memory_tokens
 
     async def start_new_chat(self, user_id: str) -> ConversationResponse:
-        conversation = Conversation(id=str(uuid4()), user_id=user_id, title="新对话")
+        conversation = Conversation(
+            id=str(uuid4()), user_id=user_id, title=DEFAULT_CONVERSATION_TITLE
+        )
         await self.repository.add_conversation(conversation)
         return ConversationResponse(
             id=conversation.id,
@@ -285,6 +289,13 @@ class ChatService:
             id=conversation.id,
             messages=[to_message_response(message) for message in db_messages],
         )
+
+    async def rename_conversation(
+        self, user_id: str, conversation_id: str, title: str
+    ) -> None:
+        await require_conversation_access(user_id, conversation_id, self.repository)
+        if not await self.repository.set_title(conversation_id, title):
+            raise AppException("未找到对话", "NOT_FOUND", 404)
 
     async def delete_conversation(self, user_id: str, conversation_id: str):
         await require_conversation_access(user_id, conversation_id, self.repository)

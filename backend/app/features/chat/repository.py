@@ -4,7 +4,11 @@ from uuid import uuid4
 from app.core.exceptions import AppException
 from app.db.session import get_db
 from app.features.auth.model import User
-from app.features.chat.constant import MessageActiveStatus, MessageTerminalStatus
+from app.features.chat.constant import (
+    DEFAULT_CONVERSATION_TITLE,
+    MessageActiveStatus,
+    MessageTerminalStatus,
+)
 from app.features.chat.model import Conversation, Memory, Message
 from app.features.chat.schema import HistoryConversationResponse
 from fastapi import Depends
@@ -125,12 +129,13 @@ class ChatRepository:
         return result.rowcount > 0  # type: ignore
 
     # 设置当前对话标题
-    async def set_title(self, conversation_id: str, title: str):
-        result = await self.db.execute(
-            update(Conversation)
-            .where(Conversation.id == conversation_id)
-            .values(title=title)
-        )
+    async def set_title(
+        self, conversation_id: str, title: str, *, only_if_default: bool = False
+    ) -> bool:
+        query = update(Conversation).where(Conversation.id == conversation_id)
+        if only_if_default:
+            query = query.where(Conversation.title == DEFAULT_CONVERSATION_TITLE)
+        result = await self.db.execute(query.values(title=title))
         await self.db.commit()
         return result.rowcount > 0  # type: ignore
 

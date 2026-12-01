@@ -15,8 +15,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
-from app.features.chat.constant import MessageRole, MessageStatus
+from app.features.chat.constant import (
+    CONVERSATION_TITLE_MAX_LENGTH,
+    MessageRole,
+    MessageStatus,
+)
 
 if TYPE_CHECKING:
     from app.features.auth.model import User
@@ -29,7 +34,9 @@ class Conversation(Base):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    title: Mapped[String] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(
+        String(CONVERSATION_TITLE_MAX_LENGTH), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True).with_variant(DATETIME(timezone=True, fsp=6), "mysql"),
         nullable=False,
@@ -86,9 +93,7 @@ class Memory(Base):
         CheckConstraint(
             "confidence >= 0 AND confidence <= 1", name="ck_memory_confidence"
         ),
-        CheckConstraint(
-            "status IN ('active', 'inactive')", name="ck_memory_status"
-        ),
+        CheckConstraint("status IN ('active', 'inactive')", name="ck_memory_status"),
     )
 
     id: Mapped[str] = mapped_column(

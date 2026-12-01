@@ -1,3 +1,7 @@
+from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.session import get_db
 from app.features.auth.dependence import get_current_user
 from app.features.auth.model import User
@@ -5,13 +9,11 @@ from app.features.chat.redis import send_message_limit
 from app.features.chat.repository import ChatRepository
 from app.features.chat.schema import (
     ConversationResponse,
+    ConversationTitleRequest,
     HistoryConversationResponse,
     MessageRequest,
 )
 from app.features.chat.service import ChatService
-from fastapi import APIRouter, Depends
-from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 chat_router = APIRouter(prefix="/conversation", tags=["Chat"])
 
@@ -70,6 +72,20 @@ async def single_conversation_history(
     service: ChatService = Depends(get_chat_service),
 ):
     return await service.get_single_conversation_history(user.id, conversation_id)
+
+
+@chat_router.put(
+    "/{conversation_id}/title",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+async def rename_conversation(
+    conversation_id: str,
+    request: ConversationTitleRequest,
+    user: User = Depends(get_current_user),
+    service: ChatService = Depends(get_chat_service),
+) -> None:
+    await service.rename_conversation(user.id, conversation_id, request.title)
 
 
 # 删除一条历史对话

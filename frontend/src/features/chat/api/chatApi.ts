@@ -76,9 +76,28 @@ export const chatApi = {
   },
 
   // 获取单条对话历史记录消息
-  async getOneChatHistory(conversationId: string): Promise<Conversation> {
+  async getOneChatHistory(
+    conversationId: string,
+    signal?: AbortSignal,
+  ): Promise<Conversation> {
     return request(`/conversation/${encodeURIComponent(conversationId)}`, {
       method: "GET",
+      auth: true,
+      signal,
+    });
+  },
+
+  async renameConversation(conversationId: string, title: string) {
+    return request<void>(`/conversation/${encodeURIComponent(conversationId)}/title`, {
+      method: "PUT",
+      auth: true,
+      body: { title },
+    });
+  },
+
+  async deleteConversation(conversationId: string) {
+    return request<void>(`/conversation/${encodeURIComponent(conversationId)}`, {
+      method: "DELETE",
       auth: true,
     });
   },

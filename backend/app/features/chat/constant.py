@@ -1,6 +1,10 @@
 import enum
 
 
+CONVERSATION_TITLE_MAX_LENGTH = 64
+DEFAULT_CONVERSATION_TITLE = "新对话"
+
+
 class MessageRole(str, enum.Enum):
     USER = "user"
     ASSISTANT = "assistant"

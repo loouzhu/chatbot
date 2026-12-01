@@ -1,6 +1,6 @@
 import { PlusOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button } from "antd";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   useChatStream,
   useInput,
@@ -15,8 +15,14 @@ import { SideBar } from "./components/side-bar";
 
 export function ChatPanel() {
   const { conversation_id } = useParams();
+  const navigate = useNavigate();
   const { input, setInput } = useInput();
-  const { sendStreamMessage, stopGenerateMessage, isPending } = useChatStream();
+  const {
+    sendStreamMessage,
+    stopGenerateMessage,
+    isPending,
+    activeConversationId,
+  } = useChatStream();
   const { mutateAsync: startNewChat, isPending: isCreatingConversation } =
     useStartNewChat();
   const { data: history = [], isLoading: isHistoryLoading } =
@@ -54,6 +60,11 @@ export function ChatPanel() {
         isHistoryLoading={isHistoryLoading}
         isCreatingConversation={isCreatingConversation || isPending}
         onStartNewChat={handleStartNewChat}
+        generatingConversationId={activeConversationId}
+        onDeleteCurrentConversation={() => {
+          setInput("");
+          return navigate("/chat", { replace: true, flushSync: true });
+        }}
       />
       <section className={styles.mainPanel} aria-label="BlueChat 智能对话">
         <header className={styles.chatHeader}>
@@ -76,7 +87,7 @@ export function ChatPanel() {
 
         <ChatWindow
           messages={conversationData?.messages ?? []}
-          loading={isOneChatHistoryLoading}
+          loading={Boolean(conversation_id) && isOneChatHistoryLoading}
         />
         <ChatInput
           input={input}

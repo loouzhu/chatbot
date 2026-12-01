@@ -2,9 +2,13 @@ from datetime import datetime
 from typing import Optional
 
 from app.core.exceptions import AppException
-from app.features.chat.constant import MessageRole, MessageStatus
+from app.features.chat.constant import (
+    CONVERSATION_TITLE_MAX_LENGTH,
+    MessageRole,
+    MessageStatus,
+)
 from app.integrations.llm.base import LLMMessage
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # 输入消息模型
@@ -99,6 +103,12 @@ class StreamResponse(BaseModel):
 class ConversationResponse(BaseModel):
     id: str
     messages: list[MessageResponse]
+
+
+class ConversationTitleRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=CONVERSATION_TITLE_MAX_LENGTH)
 
 
 # 历史记录对话模型
