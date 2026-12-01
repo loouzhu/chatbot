@@ -40,7 +40,7 @@ async def confirm_password_reset_code(
 
 @auth_router.post(
     "/password-reset/complete",
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
 )
 async def complete_password_reset(

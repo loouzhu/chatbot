@@ -87,7 +87,6 @@ export const authApi = {
         email: input.email,
         reset_token: input.resetToken,
         new_password: input.newPassword,
-        confirm_password: input.confirmPassword,
       },
     });
   },

@@ -7,7 +7,7 @@ from app.core.security import hash_token
 from app.features.auth.model import PasswordResetToken, Token, User
 from app.features.auth.schemas import TokenResponse
 from app.features.chat.model import Conversation
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -76,6 +76,38 @@ class AuthRepository:
         )
         await self.db.commit()
         return token
+
+    async def get_user_for_password_reset(self, email: str, token: str) -> User | None:
+        # Lock the user first to serialize resets even with different tokens.
+        user = await self.db.scalar(
+            select(User).where(User.email == email).with_for_update()
+        )
+        if user is None:
+            return None
+
+        token_id = await self.db.scalar(
+            select(PasswordResetToken.id)
+            .where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.token_hash == hash_token(token),
+                PasswordResetToken.expires_at > datetime.now(timezone.utc),
+                PasswordResetToken.used_at.is_(None),
+            )
+            .with_for_update()
+        )
+        return user if token_id is not None else None
+
+    async def complete_password_reset(self, user: User, password_hash: str) -> None:
+        user.password_hash = password_hash
+        await self.db.execute(
+            update(PasswordResetToken)
+            .where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+            .values(used_at=datetime.now(timezone.utc))
+        )
+        await self.db.execute(delete(Token).where(Token.user_id == user.id))
 
 
 class TokenRepository:

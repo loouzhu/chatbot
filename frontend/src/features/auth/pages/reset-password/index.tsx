@@ -48,7 +48,6 @@ export function ResetPasswordPage() {
         email,
         resetToken,
         newPassword: password,
-        confirmPassword,
       });
       messageApi.success("密码已重新设置，请使用新密码登录");
       navigate("/auth/login", { replace: true });

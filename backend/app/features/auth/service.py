@@ -3,6 +3,7 @@ import secrets
 from passlib.context import CryptContext
 from redis.exceptions import WatchError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.cache.key import build_cache_key, send_limit_key, verify_code_key
 from app.core.exceptions import AppException
@@ -131,7 +132,18 @@ async def verify_password_reset_code(
 
 
 async def reset_password(request: PasswordResetRequest, db: AsyncSession) -> None:
-    pass
+    repository = AuthRepository(db)
+    async with db.begin():
+        user = await repository.get_user_for_password_reset(
+            request.email, request.reset_token
+        )
+        if user is None:
+            raise AppException(
+                "重置凭证无效或已失效，请重新验证邮箱", "INVALID_RESET_TOKEN", 400
+            )
+
+        password_hash = await run_in_threadpool(hash_code, request.new_password)
+        await repository.complete_password_reset(user, password_hash)
 
 
 async def register_user(request: RegisterRequest, db: AsyncSession) -> RegisterResponse:
