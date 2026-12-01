@@ -8,7 +8,11 @@ from uuid import uuid4
 
 from app.core.exceptions import AppException
 from app.db.session import SessionLocal
-from app.features.chat.constant import DEFAULT_CONVERSATION_TITLE, MessageRole, MessageStatus
+from app.features.chat.constant import (
+    DEFAULT_CONVERSATION_TITLE,
+    MessageRole,
+    MessageStatus,
+)
 from app.features.chat.context import valid_context, valid_context_with_window
 from app.features.chat.llm_events import (
     Completed,
@@ -172,7 +176,8 @@ class ChatService:
             user_id, memory_budget
         )
         system_messages = [
-            message for message in (summary_message, memory_message)
+            message
+            for message in (summary_message, memory_message)
             if message is not None
         ]
         system_tokens = summary_tokens + memory_tokens
