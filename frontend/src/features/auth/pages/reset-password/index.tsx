@@ -1,38 +1,37 @@
 import { useState, type FormEvent } from "react";
-import {
-  ArrowLeftOutlined,
-  CheckOutlined,
-  LockOutlined,
-} from "@ant-design/icons";
+import { ArrowLeftOutlined, LockOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useMessageApi } from "@/app/context";
 import { authApi } from "../../api/authApi";
 import { AuthLayout } from "../../components/AuthLayout";
 import { FormField } from "../../components/FormField";
 import { StatusMessage } from "../../components/StatusMessage";
 import { validatePassword, type FieldErrors } from "../../utils/validation";
 import sharedStyles from "../../styles/index.module.less";
-import styles from "./index.module.less";
 
 type ResetField = "password" | "confirmPassword";
 
 interface ResetLocationState {
+  email?: string;
   resetToken?: string;
 }
 
 export function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const resetToken = (location.state as ResetLocationState | null)?.resetToken;
+  const messageApi = useMessageApi();
+  const { email, resetToken } = (location.state as ResetLocationState | null) ?? {};
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors<ResetField>>({});
   const [requestError, setRequestError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [completed, setCompleted] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email || !resetToken || submitting) return;
+
     const nextErrors: FieldErrors<ResetField> = {
       password: validatePassword(password),
     };
@@ -41,12 +40,18 @@ export function ResetPasswordPage() {
       nextErrors.confirmPassword = "两次输入的密码不一致";
     setErrors(nextErrors);
     setRequestError("");
-    if (Object.values(nextErrors).some(Boolean) || !resetToken) return;
+    if (Object.values(nextErrors).some(Boolean)) return;
 
     setSubmitting(true);
     try {
-      await authApi.resetPassword({ resetToken, newPassword: password });
-      setCompleted(true);
+      await authApi.resetPassword({
+        email,
+        resetToken,
+        newPassword: password,
+        confirmPassword,
+      });
+      messageApi.success("密码已重新设置，请使用新密码登录");
+      navigate("/auth/login", { replace: true });
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : "密码重置失败");
     } finally {
@@ -54,7 +59,7 @@ export function ResetPasswordPage() {
     }
   }
 
-  if (!resetToken) {
+  if (!email || !resetToken) {
     return (
       <AuthLayout
         eyebrow="链接失效"
@@ -71,32 +76,6 @@ export function ResetPasswordPage() {
     );
   }
 
-  if (completed) {
-    return (
-      <AuthLayout
-        eyebrow="修改完成"
-        title="密码已重新设置"
-        description="请使用新密码登录你的账号。"
-        compact
-      >
-        <div className={styles.successPanel}>
-          <span className={styles.successIcon}>
-            <CheckOutlined />
-          </span>
-          <p>为了账号安全，其他设备上的登录状态可能需要重新验证。</p>
-          <Button
-            className={sharedStyles.primaryButton}
-            type="primary"
-            onClick={() => navigate("/auth/login", { replace: true })}
-            block
-          >
-            返回登录
-          </Button>
-        </div>
-      </AuthLayout>
-    );
-  }
-
   return (
     <AuthLayout
       eyebrow="最后一步"
@@ -104,7 +83,7 @@ export function ResetPasswordPage() {
       description="新密码需为 8–16 位，并至少包含两类字符。"
       compact
       footer={
-        <Link className={styles.backLink} to="/auth/login">
+        <Link className={sharedStyles.backLink} to="/auth/login">
           <ArrowLeftOutlined /> 返回登录
         </Link>
       }
@@ -125,9 +104,10 @@ export function ResetPasswordPage() {
           autoComplete="new-password"
           value={password}
           error={errors.password}
+          readOnly={submitting}
           onChange={(event) => {
             setPassword(event.target.value);
-            setErrors((current) => ({ ...current, password: undefined }));
+            setErrors({});
           }}
         />
         <FormField
@@ -138,6 +118,7 @@ export function ResetPasswordPage() {
           autoComplete="new-password"
           value={confirmPassword}
           error={errors.confirmPassword}
+          readOnly={submitting}
           onChange={(event) => {
             setConfirmPassword(event.target.value);
             setErrors((current) => ({

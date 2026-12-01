@@ -6,7 +6,6 @@ import type {
   EmailCodeLoginInput,
   PasswordLoginInput,
   RegisterInput,
-  ResetPasswordInput,
   LoginResponse,
 } from "../types";
 import { getErrorMessage } from "@/features/shared/utils/request";
@@ -82,56 +81,6 @@ export const useRegister = () => {
     mutationFn: (input: RegisterInput) => authApi.register(input),
     onSuccess: () => {
       messageApi.success("注册成功");
-    },
-    onError: (error: unknown) => {
-      messageApi.error(getErrorMessage(error));
-    },
-  });
-};
-
-export const useRequestPasswordReset = () => {
-  // const messageApi = useMessageApi();
-
-  // return useMutation({
-  //   mutationFn: ({ email, username }: { email: string; username: string }) =>
-  //     // authApi.requestPasswordReset(email, username),
-  //   {},
-  //   onSuccess: () => {
-  //     messageApi.success("重置链接已发送");
-  //   },
-  //   onError: (error: unknown) => {
-  //     messageApi.error(getErrorMessage(error));
-  //   },
-  // });
-};
-
-export const useVerifyPasswordReset = () => {
-  const messageApi = useMessageApi();
-
-  return useMutation({
-    mutationFn: ({
-      verificationId,
-      emailCode,
-    }: {
-      verificationId: string;
-      emailCode: string;
-    }) => authApi.verifyPasswordReset(verificationId, emailCode),
-    onSuccess: () => {
-      messageApi.success("验证成功");
-    },
-    onError: (error: unknown) => {
-      messageApi.error(getErrorMessage(error));
-    },
-  });
-};
-
-export const useResetPassword = () => {
-  const messageApi = useMessageApi();
-
-  return useMutation({
-    mutationFn: (input: ResetPasswordInput) => authApi.resetPassword(input),
-    onSuccess: () => {
-      messageApi.success("密码重置成功");
     },
     onError: (error: unknown) => {
       messageApi.error(getErrorMessage(error));
