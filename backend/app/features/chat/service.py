@@ -46,6 +46,7 @@ from app.features.chat.generation_registry import generation_registry
 
 logger = logging.getLogger(__name__)
 summary_tasks: set[asyncio.Task[None]] = set()
+memory_tasks: set[asyncio.Task[None]] = set()
 # Cap the trigger so very large configured context windows still get summaries.
 SUMMARY_TRIGGER_TOKENS = 8192
 SUMMARY_BATCH_TOKENS = 4096
@@ -109,6 +110,14 @@ class ChatService:
                         )
                         summary_tasks.add(summary_task)
                         summary_task.add_done_callback(summary_tasks.discard)
+                        memory_task = asyncio.create_task(
+                            update_memory_in_background(
+                                user_id, conversation_id, message_id,
+                                new_user_content, self.client,
+                            )
+                        )
+                        memory_tasks.add(memory_task)
+                        memory_task.add_done_callback(memory_tasks.discard)
                         yield completed_event
                         return
 
@@ -371,8 +380,41 @@ class ChatService:
                 conversation_id, previous_summary, batch[-1].id, expected_id
             )
 
-    async def update_long_term_memory(self, user_id: str, message: str) -> None:
-        new_long_term_memory = await self.client.long_term_memory(message=message)
+    async def update_long_term_memory(
+        self, user_id: str, conversation_id: str, message_id: str, message: str
+    ) -> None:
+        await require_conversation_access(user_id, conversation_id, self.repository)
+        messages = await self.repository.get_history_messages(conversation_id)
+        # Anchor to this generation so a delayed task cannot include later turns.
+        generation_index = next(
+            (index for index, item in enumerate(messages) if item.id == message_id),
+            None,
+        )
+        if generation_index is None:
+            return
+        messages = messages[:generation_index]
+        user_indices = [
+            index for index, item in enumerate(messages)
+            if item.role == MessageRole.USER
+        ]
+        if not user_indices:
+            return
+        current_user_index = user_indices[-1]
+        previous_turns = user_indices[:-1][-7:]
+        history = valid_context(
+            messages[previous_turns[0]:current_user_index] if previous_turns else []
+        )
+        memories = await self.repository.get_long_term_memory(user_id=user_id)
+        existing_memories = [
+            {"key": item.key, "value": item.value.strip()}
+            for item in memories
+            if item.status == "active" and item.value.strip()
+        ]
+        new_long_term_memory = await self.client.long_term_memory(
+            message=message, history=history, existing_memories=existing_memories
+        )
+        if not new_long_term_memory.strip():
+            return
         res = await self.repository.update_long_term_memory(
             user_id=user_id,
             new_long_term_memory=new_long_term_memory,
@@ -397,3 +439,18 @@ async def update_summary_in_background(
             )
     except Exception:
         logger.exception("更新对话摘要失败: %s", conversation_id)
+
+
+async def update_memory_in_background(
+    user_id: str, conversation_id: str, message_id: str,
+    message: str, client: LLMClient,
+) -> None:
+    from app.features.chat.repository import ChatRepository
+
+    try:
+        async with SessionLocal() as session:
+            await ChatService(ChatRepository(session), client).update_long_term_memory(
+                user_id, conversation_id, message_id, message
+            )
+    except Exception:
+        logger.exception("更新用户长期记忆失败: %s", user_id)
