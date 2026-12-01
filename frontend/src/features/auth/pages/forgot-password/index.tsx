@@ -43,7 +43,7 @@ export function ForgotPasswordPage() {
     try {
       await verification.send(() => authApi.requestPasswordReset(email.trim()));
       setErrors((current) => ({ ...current, emailCode: undefined }));
-      messageApi.info("如果邮箱已注册，验证码将发送到该邮箱");
+      messageApi.success("验证码已发送，请前往邮箱查看");
     } catch (error) {
       setRequestError(
         error instanceof Error ? error.message : "验证码发送失败",

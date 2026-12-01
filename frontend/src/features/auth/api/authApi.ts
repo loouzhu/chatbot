@@ -61,8 +61,9 @@ export const authApi = {
 
   // 密码重置
   async requestPasswordReset(email: string): Promise<SendVerifyCodeResponse> {
-    return request<SendVerifyCodeResponse>("/auth/password-reset/code", {
-      body: { email },
+    return request<SendVerifyCodeResponse>("/auth/verification-code", {
+      method: "POST",
+      body: { email, username: email, purpose: "password_reset" },
     });
   },
 

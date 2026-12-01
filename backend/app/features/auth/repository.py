@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from app.core.security import hash_token
-from app.features.auth.model import Token, User
+from app.features.auth.model import PasswordResetToken, Token, User
 from app.features.auth.schemas import TokenResponse
 from app.features.chat.model import Conversation
 from sqlalchemy import delete, select
@@ -64,6 +64,18 @@ class AuthRepository:
         await self.db.commit()
         await self.db.refresh(user)
         return user
+
+    async def issue_password_reset_token(self, user_id: str) -> str:
+        token = secrets.token_urlsafe(32)
+        self.db.add(
+            PasswordResetToken(
+                user_id=user_id,
+                token_hash=hash_token(token),
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+            )
+        )
+        await self.db.commit()
+        return token
 
 
 class TokenRepository:
