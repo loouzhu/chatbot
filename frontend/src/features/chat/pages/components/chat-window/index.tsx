@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   // BulbOutlined,
   CheckOutlined,
@@ -9,14 +9,90 @@ import {
   RobotOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
+import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Button } from "antd";
 import type { ChatMessage } from "@chat/types";
 import styles from "./index.module.less";
+import rehypeHighlight from "rehype-highlight";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
   loading: boolean;
 }
+
+function ReplyCodeBlock({
+  node,
+  children,
+  ...props
+}: ComponentProps<"pre"> & ExtraProps) {
+  const pre = useRef<HTMLPreElement>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
+  const code = node?.children[0];
+  const classes = code?.type === "element" ? code.properties.className : null;
+  const language = Array.isArray(classes)
+    ? classes
+        .map(String)
+        .find((name) => name.startsWith("language-"))
+        ?.slice("language-".length)
+    : undefined;
+
+  useEffect(() => {
+    if (copyStatus === "idle") return;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
+
+  async function copyCode() {
+    const content = pre.current?.textContent;
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  }
+
+  return (
+    <div className={styles.replyCodeBlock}>
+      <div className={styles.replyCodeHeader}>
+        <span>{language || "纯文本"}</span>
+        <button
+          className={styles.replyCodeCopy}
+          type="button"
+          onClick={() => void copyCode()}
+        >
+          {copyStatus === "copied" ? <CheckOutlined /> : <CopyOutlined />}
+          {copyStatus === "copied"
+            ? "已复制"
+            : copyStatus === "failed"
+              ? "复制失败"
+              : "复制代码"}
+        </button>
+      </div>
+      <pre {...props} ref={pre} tabIndex={0}>
+        {children}
+      </pre>
+    </div>
+  );
+}
+
+const replyMarkdownComponents: Components = {
+  pre: ReplyCodeBlock,
+  table: ({ children }) => (
+    <div
+      className={styles.replyTable}
+      role="region"
+      aria-label="表格"
+      tabIndex={0}
+    >
+      <table>{children}</table>
+    </div>
+  ),
+};
 
 // const promptSuggestions = [
 //   {
@@ -72,6 +148,7 @@ export function ChatWindow({ messages, loading }: ChatWindowProps) {
         )}
 
         {messages.map((message, index) => {
+          const isAssistant = message.role === "assistant";
           const waitingForContent =
             message.status === "created" && !message.content;
           const failed = message.status === "failed";
@@ -109,7 +186,21 @@ export function ChatWindow({ messages, loading }: ChatWindowProps) {
                       <i />
                     </div>
                   ) : (
-                    <div className={styles.message}>{message.content}</div>
+                    <div
+                      className={
+                        isAssistant ? styles.assistantMessage : styles.message
+                      }
+                    >
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        rehypePlugins={[rehypeHighlight]}
+                        components={
+                          isAssistant ? replyMarkdownComponents : undefined
+                        }
+                      >
+                        {message.content}
+                      </ReactMarkdown>
+                    </div>
                   )}
                   {failed && (
                     <Button
@@ -129,7 +220,7 @@ export function ChatWindow({ messages, loading }: ChatWindowProps) {
                     {message.error_message}
                   </div>
                 )}
-                {message.role === "assistant" && message.content && (
+                {isAssistant && message.content && (
                   <Button
                     className={styles.copyButton}
                     type="text"

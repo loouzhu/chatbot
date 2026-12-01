@@ -37,6 +37,7 @@ export interface PasswordResetVerification {
 }
 
 export interface ResetPasswordInput {
+  email: string;
   resetToken: string;
   newPassword: string;
 }

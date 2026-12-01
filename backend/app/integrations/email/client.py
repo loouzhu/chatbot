@@ -23,7 +23,6 @@ class EmailClient:
     async def send_mail(self, email: str, username: str, code: str):
         template_path = self.template_path / "register.html"
         html = template_path.read_text(encoding="utf-8")
-        print(username, code)
         html = html.replace("{{ username }}", username)
         html = html.replace("{{ code }}", code)
         request = dm_models.SingleSendMailRequest(

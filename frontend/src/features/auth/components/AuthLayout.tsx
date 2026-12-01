@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import styles from "../styles/index.module.less";
 
 interface AuthLayoutProps {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   children: ReactNode;
@@ -25,7 +25,7 @@ export function AuthLayout({
         className={`${styles.authCard} ${compact ? styles.authCardCompact : ""}`}
       >
         <header className={styles.cardHeader}>
-          <span className={styles.eyebrow}>{eyebrow}</span>
+          {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
           <h1>{title}</h1>
           <p>{description}</p>
         </header>

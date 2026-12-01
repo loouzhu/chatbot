@@ -60,28 +60,35 @@ export const authApi = {
   },
 
   // 密码重置
-  // async requestPasswordReset(
-  //   email: string,
-  //   username: string,
-  // ): Promise<VerificationChallenge> {
-  //   return request<VerificationChallenge>("/auth/password-reset/code", {
-  //     body: { email, username },
-  //   });
-  // },
+  async requestPasswordReset(email: string): Promise<SendVerifyCodeResponse> {
+    return request<SendVerifyCodeResponse>("/auth/verification-code", {
+      method: "POST",
+      body: { email, username: email, purpose: "password_reset" },
+    });
+  },
 
   // 验证密码重置
   async verifyPasswordReset(
-    verificationId: string,
-    emailCode: string,
+    email: string,
+    verifyCode: string,
   ): Promise<PasswordResetVerification> {
-    return request<PasswordResetVerification>("/auth/password-reset/verify", {
-      body: { verificationId, emailCode },
-    });
+    const response = await request<{ reset_token: string } | null>(
+      "/auth/password-reset/verify",
+      { body: { email, verify_code: verifyCode } },
+    );
+    if (!response?.reset_token) throw new Error("验证失败，请重新获取验证码");
+    return { resetToken: response.reset_token };
   },
 
   // 重置密码
   async resetPassword(input: ResetPasswordInput): Promise<void> {
-    return request<void>("/auth/password-reset/complete", { body: input });
+    return request<void>("/auth/password-reset/complete", {
+      body: {
+        email: input.email,
+        reset_token: input.resetToken,
+        new_password: input.newPassword,
+      },
+    });
   },
 
   // 退出登陆

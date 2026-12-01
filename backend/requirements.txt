@@ -1,4 +1,4 @@
-fastapi==0.139.2
+fastapi[standard]==0.139.2
 httpx==0.28.1
 pydantic==2.13.4
 email-validator
@@ -22,3 +22,5 @@ MarkupSafe==3.0.4
 alembic==1.20.0
 transformers==5.19.0
 openai==3.24.0
+qdrant-client
+oss2

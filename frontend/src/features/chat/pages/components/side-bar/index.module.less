@@ -1,19 +1,69 @@
 .sidebar {
   display: flex;
-  width: 272px;
-  flex: 0 0 272px;
+  width: 60px;
+  flex: 0 0 60px;
   flex-direction: column;
   padding: 12px;
   border-right: 1px solid #e7e7e5;
   background: #f7f7f5;
 }
 
+.sidebarOpen {
+  width: 272px;
+  flex-basis: 272px;
+}
+
+.sidebar:not(.sidebarOpen) {
+  .sidebarBrand,
+  .historySection,
+  .sidebarFooter {
+    display: none;
+  }
+
+  .sidebarHeader {
+    padding: 0;
+  }
+
+  .newChatButton {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
 .sidebarHeader {
   display: flex;
   height: 44px;
+  flex: 0 0 44px;
   align-items: center;
   justify-content: space-between;
   padding: 0 6px;
+}
+
+.sidebarToggle {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  color: #40413e;
+}
+
+.sidebar .newChatButton {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  margin-top: 10px;
+  padding: 0 12px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  border: 1px solid #d9d9d6;
+  border-radius: 8px;
+  color: #242522;
+  background: #ffffff;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .sidebarBrand {
@@ -35,52 +85,6 @@
   border-radius: 8px;
   color: #ffffff;
   background: #0b7a68;
-}
-
-.iconButton {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  color: #62635f;
-  background: transparent;
-  cursor: pointer;
-}
-
-.iconButton:hover {
-  color: #191a18;
-  background: #ececea;
-}
-
-.sidebarHeader .iconButton {
-  display: none;
-}
-
-.newChatButton {
-  display: flex;
-  width: 100%;
-  height: 42px;
-  margin-top: 10px;
-  padding: 0 12px;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 1px solid #d9d9d6;
-  border-radius: 8px;
-  color: #242522;
-  background: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(20, 22, 19, 0.04);
-}
-
-.newChatButton:hover {
-  border-color: #c8c8c4;
-  background: #fbfbfa;
 }
 
 .historySection {
@@ -116,8 +120,10 @@
 
 .historyItem {
   height: 40px;
-  padding: 0 10px;
+  padding-right: 6px;
   margin: 1px 0;
+  gap: 4px;
+  cursor: default;
 }
 
 .historyItem:hover {
@@ -131,12 +137,99 @@
   font-weight: 600;
 }
 
-.historyItem svg,
+.historyLink {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  flex: 1 1 auto;
+  align-items: center;
+  border-radius: 7px;
+}
+
+.historyLink,
+.historyLink:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.historyActions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.historyItem:hover .historyActions,
+.historyItem:focus-within .historyActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.historyAction {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  color: #62635f;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.historyAction:hover {
+  color: #242522;
+  background: rgba(25, 26, 24, 0.08);
+}
+
+.historyAction:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.historyEditor {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  padding-left: 6px;
+  align-items: center;
+  gap: 2px;
+}
+
+.historyTitleInput {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #a5c2ba;
+  border-radius: 5px;
+  color: #242522;
+  background: #ffffff;
+  font: inherit;
+}
+
+.deletePrompt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.historyLink:focus-visible,
+.historyTitleInput:focus-visible,
+.historyAction:focus-visible {
+  outline: 2px solid #0b7a68;
+  outline-offset: -2px;
+}
+
 .sidebarFooterItem svg {
   flex: 0 0 auto;
 }
 
-.historyItem > span:last-child,
+.historyLink > span,
 .sidebarFooterItem > span:last-child {
   min-width: 0;
   overflow: hidden;
@@ -199,17 +292,17 @@
     top: 0;
     bottom: 0;
     left: 0;
-    width: min(86vw, 290px);
-    transform: translateX(-102%);
-    box-shadow: 10px 0 30px rgba(22, 24, 20, 0.12);
-    transition: transform 180ms ease;
   }
 
   .sidebarOpen {
-    transform: translateX(0);
+    width: min(86vw, 290px);
+    box-shadow: 10px 0 30px rgba(22, 24, 20, 0.12);
   }
 
-  .sidebarHeader .iconButton {
-    display: grid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
   }
 }

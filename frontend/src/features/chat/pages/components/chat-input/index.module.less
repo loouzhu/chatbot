@@ -13,7 +13,9 @@
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 7px 24px rgba(25, 27, 23, 0.08);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .chatForm:focus-within {
@@ -40,6 +42,10 @@
 
 .chatForm textarea::placeholder {
   color: #969791;
+}
+
+.chatForm textarea:focus-visible {
+  outline: none;
 }
 
 .composerActions {
@@ -79,7 +85,9 @@
   color: #ffffff;
   background: #20211f;
   cursor: pointer;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
 }
 
 .sendButton:hover:not(:disabled) {

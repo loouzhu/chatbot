@@ -3,11 +3,10 @@ import {
   ArrowLeftOutlined,
   MailOutlined,
   SafetyCertificateOutlined,
-  UserOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
-import { useMessageApi } from "../../../../app/context";
+import { useMessageApi } from "@/app/context";
 import { authApi } from "../../api/authApi";
 import { AuthLayout } from "../../components/AuthLayout";
 import { FormField } from "../../components/FormField";
@@ -16,43 +15,35 @@ import { useVerificationCode } from "../../hooks/useVerificationCode";
 import {
   validateEmail,
   validateEmailCode,
-  validateUsername,
   type FieldErrors,
 } from "../../utils/validation";
 import styles from "../../styles/index.module.less";
 
-type ForgotField = "email" | "username" | "emailCode";
+type ForgotField = "email" | "emailCode";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
   const messageApi = useMessageApi();
   const verification = useVerificationCode();
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const [errors, setErrors] = useState<FieldErrors<ForgotField>>({});
   const [requestError, setRequestError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const clearError = (field: ForgotField) =>
-    setErrors((current) => ({ ...current, [field]: undefined }));
+  const pending = verification.sending || submitting;
 
   async function handleSendCode() {
+    if (submitting || !verification.canSend) return;
+
     const emailError = validateEmail(email);
-    const usernameError = validateUsername(username);
-    setErrors((current) => ({
-      ...current,
-      email: emailError,
-      username: usernameError,
-    }));
+    setErrors((current) => ({ ...current, email: emailError }));
     setRequestError("");
-    if (emailError || usernameError || !verification.canSend) return;
+    if (emailError) return;
 
     try {
-      //const challenge = await verification.send(() =>
-      //  authApi.requestPasswordReset(email.trim(), username.trim()),
-      //);
-      messageApi.info("如果账号信息匹配，验证码将发送到你的邮箱");
+      await verification.send(() => authApi.requestPasswordReset(email.trim()));
+      setErrors((current) => ({ ...current, emailCode: undefined }));
+      messageApi.success("验证码已发送，请前往邮箱查看");
     } catch (error) {
       setRequestError(
         error instanceof Error ? error.message : "验证码发送失败",
@@ -61,41 +52,38 @@ export function ForgotPasswordPage() {
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    // `event.preventDefault();
-    // const nextErrors: FieldErrors<ForgotField> = {
-    //   email: validateEmail(email),
-    //   username: validateUsername(username),
-    //   emailCode: verification.challenge
-    //     ? validateEmailCode(emailCode)
-    //     : "请先获取邮箱验证码",
-    // };
-    // setErrors(nextErrors);
-    // setRequestError("");
-    // if (Object.values(nextErrors).some(Boolean)) return;
+    event.preventDefault();
+    if (pending) return;
 
-    // setSubmitting(true);
-    // try {
-    //   const result = await authApi.verifyPasswordReset(
-    //     verification.challenge!.verificationId,
-    //     emailCode,
-    //   );
-    //   navigate("/auth/reset-password", {
-    //     state: { resetToken: result.resetToken },
-    //   });
-    // } catch (error) {
-    //   setRequestError(
-    //     error instanceof Error ? error.message : "验证失败，请稍后重试",
-    //   );
-    // } finally {
-    //   setSubmitting(false);
-    // }`
+    const nextErrors: FieldErrors<ForgotField> = {
+      email: validateEmail(email),
+      emailCode: verification.hasSent
+        ? validateEmailCode(emailCode)
+        : "请先获取邮箱验证码",
+    };
+    setErrors(nextErrors);
+    setRequestError("");
+    if (Object.values(nextErrors).some(Boolean)) return;
+
+    setSubmitting(true);
+    try {
+      const result = await authApi.verifyPasswordReset(email.trim(), emailCode);
+      navigate("/auth/reset-password", {
+        state: { email: email.trim(), resetToken: result.resetToken },
+      });
+    } catch (error) {
+      setRequestError(
+        error instanceof Error ? error.message : "验证失败，请稍后重试",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <AuthLayout
-      eyebrow="找回账号"
-      title="忘记密码？"
-      description="验证你的账号信息后，即可重新设置密码。"
+      title="重置密码"
+      description="验证注册邮箱后，即可重新设置密码。"
       compact
       footer={
         <Link className={styles.backLink} to="/auth/login">
@@ -116,21 +104,16 @@ export function ForgotPasswordPage() {
           autoComplete="email"
           value={email}
           error={errors.email}
+          disabled={pending}
           onChange={(event) => {
-            setEmail(event.target.value);
-            clearError("email");
-          }}
-        />
-        <FormField
-          label="用户名"
-          icon={<UserOutlined />}
-          placeholder="请输入你的用户名"
-          autoComplete="username"
-          value={username}
-          error={errors.username}
-          onChange={(event) => {
-            setUsername(event.target.value);
-            clearError("username");
+            const nextEmail = event.target.value;
+            if (nextEmail.trim() !== email.trim()) {
+              verification.reset();
+              setEmailCode("");
+              setErrors({});
+              setRequestError("");
+            }
+            setEmail(nextEmail);
           }}
         />
         <FormField
@@ -139,17 +122,20 @@ export function ForgotPasswordPage() {
           maxLength={6}
           icon={<SafetyCertificateOutlined />}
           placeholder="6 位验证码"
+          autoComplete="one-time-code"
           value={emailCode}
           error={errors.emailCode}
+          readOnly={submitting}
           onChange={(event) => {
             setEmailCode(event.target.value.replace(/\D/g, ""));
-            clearError("emailCode");
+            setErrors((current) => ({ ...current, emailCode: undefined }));
           }}
           trailing={
             <Button
               className={styles.codeButton}
               onClick={handleSendCode}
-              disabled={!verification.canSend}
+              htmlType="button"
+              disabled={submitting || !verification.canSend}
               size="small"
             >
               {verification.sending
@@ -165,6 +151,7 @@ export function ForgotPasswordPage() {
           className={styles.primaryButton}
           type="primary"
           htmlType="submit"
+          disabled={verification.sending}
           loading={submitting}
           block
         >

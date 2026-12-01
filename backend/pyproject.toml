@@ -1,0 +1,10 @@
+[tool.ruff.lint]
+
+ignore = [
+    "B008"
+]
+
+select = ["E", "F", "I"]
+
+[tool.fastapi]
+entrypoint = "app.main:app"
