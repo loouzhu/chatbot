@@ -20,8 +20,8 @@ if TYPE_CHECKING:
     from app.features.auth.model import User
 
 
-class Document(Base):
-    __tablename__ = "document"
+class File(Base):
+    __tablename__ = "file"
 
     id: Mapped[str] = mapped_column(
         String(64), default=lambda: str(uuid4()), primary_key=True, index=True
@@ -43,24 +43,24 @@ class Document(Base):
 
     user: Mapped["User"] = relationship()
     chunks: Mapped[list["Chunk"]] = relationship(
-        back_populates="document", cascade="all, delete-orphan"
+        back_populates="file", cascade="all, delete-orphan"
     )
 
 
 class Chunk(Base):
     __tablename__ = "chunk"
     __table_args__ = (
-        UniqueConstraint("document_id", "chunk_index", name="uq_chunk_document_index"),
+        UniqueConstraint("file_id", "chunk_index", name="uq_chunk_file_index"),
     )
 
     id: Mapped[str] = mapped_column(
         String(64), default=lambda: str(uuid4()), primary_key=True, index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("document.id", ondelete="CASCADE"), nullable=False, index=True
+    file_id: Mapped[str] = mapped_column(
+        ForeignKey("file.id", ondelete="CASCADE"), nullable=False, index=True
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    document: Mapped[Document] = relationship(back_populates="chunks")
+    file: Mapped[File] = relationship(back_populates="chunks")

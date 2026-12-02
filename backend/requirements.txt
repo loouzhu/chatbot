@@ -24,3 +24,7 @@ transformers==5.19.0
 openai==3.24.0
 qdrant-client
 oss2
+olefile==0.47
+pymupdf
+pdfplumber
+python-docx
