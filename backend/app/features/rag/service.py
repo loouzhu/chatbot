@@ -1,14 +1,22 @@
 import io
 import zipfile
+from shutil import which
 from uuid import uuid4
 
 import olefile
 import oss2
-from fastapi import File, UploadFile
+from fastapi import UploadFile
 from starlette.concurrency import run_in_threadpool
+from unstructured.cleaners.core import clean
+from unstructured.documents.elements import PageBreak, Text
+from unstructured.partition.doc import partition_doc
+from unstructured.partition.docx import partition_docx
+from unstructured.partition.pdf import partition_pdf
+from unstructured.partition.text import partition_text
 
 from app.core.config import settings
 from app.core.exceptions import AppException
+from app.features.rag.schema import FileType, ParsedPage
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -32,29 +40,37 @@ class OSSService:
         file: 文件二进制流
         object_name: OSS 对象路径
         """
-        result = self.bucket.put_object(object_name, file)
+        try:
+            result = await run_in_threadpool(self.bucket.put_object, object_name, file)
+        except (oss2.exceptions.OssError, OSError, ValueError) as exc:
+            raise AppException(
+                message="保存原始文件失败",
+                code="FILE_STORAGE_FAILED",
+            ) from exc
 
         return {"object_name": object_name, "status": result.status}
 
     # 文件上传
-    async def upload(
-        self,
-        file: UploadFile = File(...),
-    ):
-        type = await get_file_type(file)
+    async def upload(self, file: UploadFile, type: FileType):
         object_name = f"knowledge-base/{uuid4()}.{type}"
-        result = await run_in_threadpool(
-            self.store_origin_file,
-            file.file,
-            object_name,
-        )
-        return result
+        return await self.store_origin_file(file.file, object_name)
 
     # 文件解析与数据清洗
-    async def file_process(
+    async def file_parse(
         self,
-        file=UploadFile,
-    ): ...
+        file: UploadFile,
+        type: FileType,
+    ) -> list[ParsedPage]:
+        try:
+            file_type = FileType(type)
+        except ValueError as exc:
+            raise AppException(
+                status_code=400,
+                message="不支持的文件类型",
+                code="FILE_TYPE_ERROR",
+            ) from exc
+        content = await _read_upload(file)
+        return await run_in_threadpool(_parse_document, content, file_type)
 
     # 文件内容 embedding
     async def file_embedding(
@@ -62,11 +78,23 @@ class OSSService:
     ): ...
 
 
-async def get_file_type(file: UploadFile):
-    await file.seek(0)
+async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
     try:
-        content = await file.read()
         await file.seek(0)
+        content = await file.read()
+        if rewind:
+            await file.seek(0)
+        return content
+    except (OSError, ValueError) as exc:
+        raise AppException(
+            message="读取上传文件失败",
+            code="FILE_READ_FAILED",
+        ) from exc
+
+
+async def get_file_type(file: UploadFile):
+    content = await _read_upload(file, rewind=True)
+    try:
         if len(content) > MAX_FILE_SIZE:
             raise AppException(
                 status_code=400,
@@ -92,12 +120,64 @@ async def get_file_type(file: UploadFile):
             code="FILE_TYPE_ERROR",
         )
 
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as exc:
         raise AppException(
             status_code=400,
             message="不支持的文本编码",
             code="ENCODE_NOT_SUPPORT",
+        ) from exc
+
+
+def _parse_document(content: bytes, file_type: FileType) -> list[ParsedPage]:
+    if file_type == FileType.DOC and which("soffice") is None:
+        raise AppException(
+            message="未找到 LibreOffice 转换程序",
+            code="WORD_CONVERTER_UNAVAILABLE",
         )
+
+    try:
+        with io.BytesIO(content) as file:
+            match file_type:
+                case FileType.PDF:
+                    elements = partition_pdf(
+                        file=file, strategy="fast", include_page_breaks=True
+                    )
+                case FileType.DOC:
+                    elements = partition_doc(file=file, include_page_breaks=False)
+                case FileType.DOCX:
+                    elements = partition_docx(file=file, include_page_breaks=False)
+                case FileType.TXT:
+                    elements = partition_text(file=file, encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise AppException(
+            status_code=400,
+            message="不支持的文本编码",
+            code="ENCODE_NOT_SUPPORT",
+        ) from exc
+    except Exception as exc:
+        raise AppException(
+            message=f"解析 {file_type.value.upper()} 失败",
+            code=f"{file_type.value.upper()}_PARSE_FAILED",
+        ) from exc
+
+    if file_type == FileType.PDF and not elements:
+        raise AppException(message="解析 PDF 失败", code="PDF_PARSE_FAILED")
+
+    pages: dict[int | None, list[str]] = {}
+    pdf_page = 1
+    for element in elements:
+        if file_type == FileType.PDF and isinstance(element, PageBreak):
+            pages.setdefault(pdf_page, [])
+            pdf_page += 1
+        elif isinstance(element, Text):
+            text = clean(element.text, extra_whitespace=True)
+            if text:
+                pages.setdefault(element.metadata.page_number, []).append(text)
+
+    return [
+        ParsedPage(page=page, content="\n".join(texts))
+        for page, texts in pages.items()
+    ]
 
 
 def is_docx(content: bytes) -> bool:
@@ -132,13 +212,3 @@ def is_txt(content: bytes) -> bool:
         return True
     except UnicodeDecodeError:
         return False
-
-
-def upload_file(self, file, object_name: str):
-    """
-    file: 文件二进制流
-    object_name: OSS 对象路径
-    """
-    result = self.bucket.put_object(object_name, file)
-
-    return {"object_name": object_name, "status": result.status}

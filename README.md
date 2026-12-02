@@ -73,6 +73,16 @@ python -m uvicorn app.main:app --reload
 cd ~/frontend
 npm run dev
 
+### RAG 文档解析
+
+后端使用 Unstructured 在本地解析和清洗 PDF、DOC、DOCX 和 UTF-8 TXT。
+PDF 使用 `fast` 策略提取已有文本层并保留页码。Word 使用文档中可用的页码信息，缺少页码时返回空值。
+
+旧版 `.doc` 需要安装 LibreOffice Writer，并将 `soffice` 加入后端运行环境的 `PATH`。
+macOS 上可用 `brew install --cask libreoffice` 安装。若终端找不到 `soffice`，将 `/Applications/LibreOffice.app/Contents/MacOS` 加入 `PATH`。
+
+Unstructured 的分段需要 spaCy 的 `en_core_web_sm` 模型，可在部署时运行 `python -m spacy download en_core_web_sm` 预装。
+
 ## 更新数据库字段
 项目使用alembic更新
 
