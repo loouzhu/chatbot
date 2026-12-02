@@ -1,0 +1,54 @@
+from datetime import datetime, timezone
+
+from fastapi import Depends
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import AppException
+from app.db.session import get_db
+from app.features.rag.model import File
+
+
+class FileRepository:
+    def __init__(self, db: AsyncSession = Depends(get_db)):
+        self.db = db
+
+    # 查找某个文件
+    async def find_file(self, file_name: str) -> File | None:
+        query = select(File).where(File.file_name == file_name)
+        res = await self.db.execute(query)
+        return res.scalar_one_or_none()
+
+    # 存储文件元数据
+    async def store_file_metadata(
+        self, file_url: str, file_name: str, *, user_id: str | None = None
+    ) -> File:
+        file_metadata = await self.find_file(file_name)
+        if file_metadata is None:
+            if user_id is None:
+                raise AppException(
+                    message="新文件必须提供用户标识",
+                    code="USER_ID_REQUIRED",
+                    status_code=422,
+                )
+            file_metadata = File(
+                user_id=user_id,
+                file_name=file_name,
+                file_url=file_url,
+                status="pending",
+            )
+            self.db.add(file_metadata)
+        else:
+            if user_id is not None and file_metadata.user_id != user_id:
+                raise AppException(
+                    message="文件名已存在",
+                    code="FILE_NAME_CONFLICT",
+                    status_code=409,
+                )
+            file_metadata.file_url = file_url
+            file_metadata.status = "pending"
+            file_metadata.updated_at = datetime.now(timezone.utc)
+
+        await self.db.commit()
+        await self.db.refresh(file_metadata)
+        return file_metadata

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 class File(Base):
     __tablename__ = "file"
+    __table_args__ = (UniqueConstraint("file_name", name="uq_file_file_name"),)
 
     id: Mapped[str] = mapped_column(
         String(64), default=lambda: str(uuid4()), primary_key=True, index=True
@@ -39,6 +40,11 @@ class File(Base):
         DateTime(timezone=True).with_variant(DATETIME(timezone=True, fsp=6), "mysql"),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP(6)"),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True).with_variant(DATETIME(timezone=True, fsp=6), "mysql"),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)"),
     )
 
     user: Mapped["User"] = relationship()

@@ -1,6 +1,10 @@
 from typing import Literal, Optional
 from uuid import uuid4
 
+from fastapi import Depends
+from sqlalchemy import delete, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.exceptions import AppException
 from app.db.session import get_db
 from app.features.auth.model import User
@@ -11,9 +15,6 @@ from app.features.chat.constant import (
 )
 from app.features.chat.model import Conversation, Memory, Message
 from app.features.chat.schema import HistoryConversationResponse
-from fastapi import Depends
-from sqlalchemy import delete, insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class ChatRepository:
