@@ -6,6 +6,7 @@ from uuid import uuid4
 import olefile
 import oss2
 from fastapi import UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 from unstructured.cleaners.core import clean
 from unstructured.documents.elements import PageBreak, Text
@@ -16,7 +17,9 @@ from unstructured.partition.text import partition_text
 
 from app.core.config import settings
 from app.core.exceptions import AppException
-from app.features.rag.schema import FileType, ParsedPage
+from app.features.rag.model import File
+from app.features.rag.repository import FileRepository
+from app.features.rag.schema import FileResponse, FileType, ParsedPage
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -51,9 +54,19 @@ class OSSService:
         return {"object_name": object_name, "status": result.status}
 
     # 文件上传
-    async def upload(self, file: UploadFile, type: FileType):
-        object_name = f"knowledge-base/{uuid4()}.{type}"
-        return await self.store_origin_file(file.file, object_name)
+    async def upload(self, file: UploadFile, type: FileType, db: AsyncSession):
+        repository = FileRepository(db)
+        origin_name = file.filename if file.filename is not None else "file"
+        object_name = f"knowledge-base/{origin_name}-{uuid4()}.{type}"
+        try:
+            file_info = await self.store_origin_file(file.file, object_name)
+            file_url = await self.get_file_url(object_key=file_info[object_name])
+            await repository.store_file_metadata(
+                file_name=object_name,
+                file_url=file_url,
+            )
+        except Exception as e:
+            raise AppException(message=f"{e}")
 
     # 文件解析与数据清洗
     async def file_parse(
@@ -77,6 +90,23 @@ class OSSService:
         self,
     ): ...
 
+    # 获取文件在oss上的路径
+    async def get_file_url(self, object_key: str) -> str:
+        return self.bucket.sign_url(
+            method="GET",
+            key=object_key,
+            expires=3600,
+            slash_safe=True,
+        )
+
+    # 获取知识库所有文件
+    async def get_knowledge_base_files(
+        self, user_id: str, db: AsyncSession
+    ) -> list[FileResponse]:
+        repository = FileRepository(db)
+        files = await repository.get_all_files(user_id=user_id)
+        return [to_file_response(file) for file in files]
+
 
 async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
     try:
@@ -92,6 +122,7 @@ async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
         ) from exc
 
 
+# 获取文件类型
 async def get_file_type(file: UploadFile):
     content = await _read_upload(file, rewind=True)
     try:
@@ -128,6 +159,7 @@ async def get_file_type(file: UploadFile):
         ) from exc
 
 
+# 文件内容解析
 def _parse_document(content: bytes, file_type: FileType) -> list[ParsedPage]:
     if file_type == FileType.DOC and which("soffice") is None:
         raise AppException(
@@ -175,8 +207,7 @@ def _parse_document(content: bytes, file_type: FileType) -> list[ParsedPage]:
                 pages.setdefault(element.metadata.page_number, []).append(text)
 
     return [
-        ParsedPage(page=page, content="\n".join(texts))
-        for page, texts in pages.items()
+        ParsedPage(page=page, content="\n".join(texts)) for page, texts in pages.items()
     ]
 
 
@@ -212,3 +243,11 @@ def is_txt(content: bytes) -> bool:
         return True
     except UnicodeDecodeError:
         return False
+
+
+def to_file_response(file: File) -> FileResponse:
+    return FileResponse(
+        id=file.id,
+        file_name=file.file_name,
+        updated_at=file.updated_at,
+    )

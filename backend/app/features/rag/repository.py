@@ -52,3 +52,9 @@ class FileRepository:
         await self.db.commit()
         await self.db.refresh(file_metadata)
         return file_metadata
+
+    # 获取当前用户所有文件
+    async def get_all_files(self, user_id: str) -> list[File]:
+        query = select(File).where(File.user_id == user_id)
+        res = await self.db.execute(query)
+        return list(res.scalars().all())
