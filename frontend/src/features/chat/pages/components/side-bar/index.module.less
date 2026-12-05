@@ -29,6 +29,12 @@
     padding: 0;
     justify-content: center;
   }
+
+  .knowledgeBaseLink {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
 }
 
 .sidebarHeader {
@@ -64,6 +70,34 @@
   color: #242522;
   background: #ffffff;
   transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.knowledgeBaseLink {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  padding: 0 12px;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  color: #41423f;
+  font-size: 14px;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.knowledgeBaseLink:hover {
+  color: #20211f;
+  background: #ececea;
+}
+
+.knowledgeBaseLinkActive,
+.knowledgeBaseLinkActive:hover {
+  color: #175f54;
+  background: #dfece8;
+  font-weight: 600;
 }
 
 .sidebarBrand {
@@ -218,6 +252,7 @@
   overflow-wrap: anywhere;
 }
 
+.knowledgeBaseLink:focus-visible,
 .historyLink:focus-visible,
 .historyTitleInput:focus-visible,
 .historyAction:focus-visible {

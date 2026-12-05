@@ -48,6 +48,14 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: "/knowledge-base",
+    element: (
+      <RequireAuth>
+        <ChatPanel view="knowledge-base" />
+      </RequireAuth>
+    ),
+  },
+  {
     path: "*",
     element: <Navigate to="/auth/login" replace />,
   },

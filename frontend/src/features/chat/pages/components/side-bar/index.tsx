@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CheckOutlined,
   CloseOutlined,
+  CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   FormOutlined,
@@ -12,7 +13,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { Avatar, Button, Modal } from "antd";
-import { Link, useParams } from "react-router-dom";
+import { Link, NavLink, useParams } from "react-router-dom";
 import type { ChatHistoryItem } from "@chat/types";
 import {
   useDeleteConversation,
@@ -145,6 +146,18 @@ export function SideBar({
       >
         {sidebarOpen && <span>新对话</span>}
       </Button>
+
+      <NavLink
+        className={({ isActive }) =>
+          `${styles.knowledgeBaseLink} ${isActive ? styles.knowledgeBaseLinkActive : ""}`
+        }
+        to="/knowledge-base"
+        aria-label="知识库"
+        title="知识库"
+      >
+        <CopyOutlined aria-hidden="true" />
+        {sidebarOpen && <span>知识库</span>}
+      </NavLink>
 
       <div className={styles.historySection}>
         <p className={styles.historyLabel}>最近</p>

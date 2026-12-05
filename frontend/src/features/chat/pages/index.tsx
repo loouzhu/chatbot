@@ -12,8 +12,13 @@ import styles from "./index.module.less";
 import { ChatWindow } from "@/features/chat/pages/components/chat-window";
 import { ChatInput } from "./components/chat-input";
 import { SideBar } from "./components/side-bar";
+import { KnowledgeBasePage } from "@/features/knowledge-base/pages";
 
-export function ChatPanel() {
+interface ChatPanelProps {
+  view?: "chat" | "knowledge-base";
+}
+
+export function ChatPanel({ view = "chat" }: ChatPanelProps) {
   const { conversation_id } = useParams();
   const navigate = useNavigate();
   const { sidebarOpen, setSidebarOpen } = useSidebar();
@@ -69,28 +74,37 @@ export function ChatPanel() {
           return navigate("/chat", { replace: true, flushSync: true });
         }}
       />
-      <section className={styles.mainPanel} aria-label="BlueChat 智能对话">
-        <header className={styles.chatHeader}>
-          <div className={styles.headerLeading}>
-            <div className={styles.headerTitle}>
-              <RobotOutlined aria-hidden="true" />
-              <span>BlueChat</span>
-              <small>AI 助手</small>
-            </div>
-          </div>
-        </header>
+      <section
+        className={styles.mainPanel}
+        aria-label={view === "knowledge-base" ? "知识库" : "BlueChat 智能对话"}
+      >
+        {view === "knowledge-base" ? (
+          <KnowledgeBasePage />
+        ) : (
+          <>
+            <header className={styles.chatHeader}>
+              <div className={styles.headerLeading}>
+                <div className={styles.headerTitle}>
+                  <RobotOutlined aria-hidden="true" />
+                  <span>BlueChat</span>
+                  <small>AI 助手</small>
+                </div>
+              </div>
+            </header>
 
-        <ChatWindow
-          messages={conversationData?.messages ?? []}
-          loading={Boolean(conversation_id) && isOneChatHistoryLoading}
-        />
-        <ChatInput
-          input={input}
-          loading={isPending}
-          onInputChange={setInput}
-          onSubmit={handleSubmit}
-          onStop={stopGenerateMessage}
-        />
+            <ChatWindow
+              messages={conversationData?.messages ?? []}
+              loading={Boolean(conversation_id) && isOneChatHistoryLoading}
+            />
+            <ChatInput
+              input={input}
+              loading={isPending}
+              onInputChange={setInput}
+              onSubmit={handleSubmit}
+              onStop={stopGenerateMessage}
+            />
+          </>
+        )}
       </section>
     </main>
   );
