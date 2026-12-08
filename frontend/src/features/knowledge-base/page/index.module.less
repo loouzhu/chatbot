@@ -1,0 +1,102 @@
+.page {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  min-height: 58px;
+  padding: 0 20px;
+  flex: 0 0 58px;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #ededeb;
+  color: #242522;
+}
+
+.header > :global(.anticon) {
+  color: #0b7a68;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.uploadButton {
+  margin-inline-start: auto;
+}
+
+.content {
+  display: flex;
+  min-height: 0;
+  padding: 24px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+
+.status {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #62635f;
+}
+
+.fileList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #ededeb;
+  border-radius: 8px;
+}
+
+.fileRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 12px;
+}
+
+.fileRow + .fileRow {
+  border-top: 1px solid #ededeb;
+}
+
+.fileIcon {
+  color: #0b7a68;
+}
+
+.fileName {
+  overflow-wrap: anywhere;
+}
+
+.updatedAt {
+  color: #62635f;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .header {
+    padding: 0 12px;
+  }
+
+  .content {
+    padding: 12px;
+  }
+
+  .fileRow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .updatedAt {
+    grid-column: 2;
+  }
+}

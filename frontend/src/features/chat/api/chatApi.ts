@@ -19,13 +19,16 @@ export const chatApi = {
       "Content-Type": "application/json",
     });
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(`${API_BASE_URL}/conversation/${encodeURIComponent(request.conversation_id)}/message`, {
-      method: "POST",
-      credentials: "include",
-      headers,
-      body: JSON.stringify({ content: request.content }),
-      signal,
-    });
+    const response = await fetch(
+      `${API_BASE_URL}/conversation/${encodeURIComponent(request.conversation_id)}/message`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers,
+        body: JSON.stringify({ content: request.content }),
+        signal,
+      },
+    );
 
     if (!response.ok) {
       throw await readApiError(response);
@@ -88,25 +91,34 @@ export const chatApi = {
   },
 
   async renameConversation(conversationId: string, title: string) {
-    return request<void>(`/conversation/${encodeURIComponent(conversationId)}/title`, {
-      method: "PUT",
-      auth: true,
-      body: { title },
-    });
+    return request<void>(
+      `/conversation/${encodeURIComponent(conversationId)}/title`,
+      {
+        method: "PUT",
+        auth: true,
+        body: { title },
+      },
+    );
   },
 
   async deleteConversation(conversationId: string) {
-    return request<void>(`/conversation/${encodeURIComponent(conversationId)}`, {
-      method: "DELETE",
-      auth: true,
-    });
+    return request<void>(
+      `/conversation/${encodeURIComponent(conversationId)}`,
+      {
+        method: "DELETE",
+        auth: true,
+      },
+    );
   },
 
   // 停止生成本次消息
   async stopGenerateMessage(conversationId: string, messageId: string) {
-    return request<void>(`/conversation/${encodeURIComponent(conversationId)}/message/${encodeURIComponent(messageId)}/cancellation`, {
-      method: "POST",
-      auth: true,
-    });
+    return request<void>(
+      `/conversation/${encodeURIComponent(conversationId)}/message/${encodeURIComponent(messageId)}/cancellation`,
+      {
+        method: "POST",
+        auth: true,
+      },
+    );
   },
 };

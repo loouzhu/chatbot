@@ -12,7 +12,7 @@ import styles from "./index.module.less";
 import { ChatWindow } from "@/features/chat/pages/components/chat-window";
 import { ChatInput } from "./components/chat-input";
 import { SideBar } from "./components/side-bar";
-import { KnowledgeBasePage } from "@/features/knowledge-base/pages";
+import { KnowledgeBasePage } from "@/features/knowledge-base/page";
 
 interface ChatPanelProps {
   view?: "chat" | "knowledge-base";

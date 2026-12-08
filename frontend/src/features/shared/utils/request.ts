@@ -46,7 +46,8 @@ export async function request<T>(
   { auth = false, body, headers: customHeaders, ...init }: RequestOptions = {},
 ): Promise<T> {
   const headers = new Headers(customHeaders);
-  if (body !== undefined && !headers.has("Content-Type")) {
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -60,7 +61,7 @@ export async function request<T>(
     credentials: "include",
     ...init,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isFormData ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     throw await readApiError(response);

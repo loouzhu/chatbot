@@ -54,19 +54,21 @@ class OSSService:
         return {"object_name": object_name, "status": result.status}
 
     # 文件上传
-    async def upload(self, file: UploadFile, type: FileType, db: AsyncSession):
+    async def upload(
+        self, file: UploadFile, db: AsyncSession, *, user_id: str
+    ) -> FileResponse:
         repository = FileRepository(db)
         origin_name = file.filename if file.filename is not None else "file"
-        object_name = f"knowledge-base/{origin_name}-{uuid4()}.{type}"
-        try:
-            file_info = await self.store_origin_file(file.file, object_name)
-            file_url = await self.get_file_url(object_key=file_info[object_name])
-            await repository.store_file_metadata(
-                file_name=object_name,
-                file_url=file_url,
-            )
-        except Exception as e:
-            raise AppException(message=f"{e}")
+        file_type = await get_file_type(file)
+        object_name = f"knowledge-base/{origin_name}-{uuid4()}.{file_type}"
+        file_info = await self.store_origin_file(file.file, object_name)
+        file_url = await self.get_file_url(object_key=file_info["object_name"])
+        file_metadata = await repository.store_file_metadata(
+            file_name=object_name,
+            file_url=file_url,
+            user_id=user_id,
+        )
+        return to_file_response(file_metadata)
 
     # 文件解析与数据清洗
     async def file_parse(
@@ -99,13 +101,13 @@ class OSSService:
             slash_safe=True,
         )
 
-    # 获取知识库所有文件
-    async def get_knowledge_base_files(
-        self, user_id: str, db: AsyncSession
-    ) -> list[FileResponse]:
-        repository = FileRepository(db)
-        files = await repository.get_all_files(user_id=user_id)
-        return [to_file_response(file) for file in files]
+
+async def get_knowledge_base_files(
+    user_id: str, db: AsyncSession
+) -> list[FileResponse]:
+    repository = FileRepository(db)
+    files = await repository.get_all_files(user_id=user_id)
+    return [to_file_response(file) for file in files]
 
 
 async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
