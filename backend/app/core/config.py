@@ -19,8 +19,9 @@ class Settings:
     ALIBABA_CLOUD_ACCESS_KEY_SECRET: str
     ALIYUN_DM_ACCOUNT: str
     ALIYUN_DM_ENDPOINT: str
-    OSS_ENDPOINT: str
-    OSS_BUCKET_NAME: str
+    ALIYUN_OSS_EN_ENDPOINT: str
+    ALIYUN_OSS_IN_ENDPOINT: str
+    ALIYUN_OSS_BUCKET_NAME: str
     REDIS_HOST: str
     REDIS_PORT: int
     FRONTEND_ORIGIN: str
@@ -46,8 +47,9 @@ def get_settings() -> Settings:
         ).strip(),
         ALIYUN_DM_ACCOUNT=os.getenv("ALIYUN_DM_ACCOUNT", "").strip(),
         ALIYUN_DM_ENDPOINT=os.getenv("ALIYUN_DM_ENDPOINT", "").strip(),
-        OSS_ENDPOINT=os.getenv("OSS_ENDPOINT", "").strip(),
-        OSS_BUCKET_NAME=os.getenv("OSS_BUCKET_NAME", "").strip(),
+        ALIYUN_OSS_EN_ENDPOINT=os.getenv("ALIYUN_OSS_EN_ENDPOINT", "").strip(),
+        ALIYUN_OSS_IN_ENDPOINT=os.getenv("ALIYUN_OSS_IN_ENDPOINT", "").strip(),
+        ALIYUN_OSS_BUCKET_NAME=os.getenv("ALIYUN_OSS_BUCKET_NAME", "").strip(),
         REDIS_HOST=os.getenv("REDIS_HOST", "localhost").strip(),
         REDIS_PORT=int(os.getenv("REDIS_PORT", "6379")),
         # REDIS_PASSWORD=os.getenv("REDIS_PASSWORD", "").strip(),

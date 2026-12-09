@@ -32,9 +32,9 @@ class OSSService:
         )
 
         self.bucket = oss2.Bucket(
-            auth,
-            settings.OSS_ENDPOINT,
-            settings.OSS_BUCKET_NAME,
+            auth=auth,
+            endpoint=settings.ALIYUN_OSS_EN_ENDPOINT,
+            bucket_name=settings.ALIYUN_OSS_BUCKET_NAME,
         )
 
     # 原始对象存储
