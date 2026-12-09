@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
 from app.db.session import get_db
-from app.features.rag.model import File
+from app.features.rag.model import Chunk, File
+from app.features.rag.schema import ParsedPage
 
 
 class FileRepository:
@@ -58,3 +59,62 @@ class FileRepository:
         query = select(File).where(File.user_id == user_id)
         res = await self.db.execute(query)
         return list(res.scalars().all())
+
+    # 存储向量化后的数据
+    async def store_embedding_data(
+        self,
+        user_id: str,
+        file_id: str,
+        embedding_content: list[list[float]],
+        *,
+        chunks: list[ParsedPage],
+    ) -> None:
+        """将文件中的数据块替换为按位置配对的文本和向量。"""
+        if (
+            not chunks
+            or len(chunks) != len(embedding_content)
+            or not all(embedding_content)
+        ):
+            raise AppException(
+                message="分块和向量必须非空且数量一致",
+                code="INVALID_EMBEDDING_DATA",
+                status_code=422,
+            )
+
+        try:
+            owned_file_id = await self.db.scalar(
+                select(File.id)
+                .where(File.id == file_id, File.user_id == user_id)
+                .with_for_update()
+            )
+            if owned_file_id is None:
+                raise AppException(
+                    message="文件不存在",
+                    code="FILE_NOT_FOUND",
+                    status_code=404,
+                )
+
+            await self.db.execute(delete(Chunk).where(Chunk.file_id == owned_file_id))
+            self.db.add_all(
+                [
+                    Chunk(
+                        file_id=owned_file_id,
+                        chunk_index=index,
+                        content=chunk.content,
+                        page_number=chunk.page,
+                        embedding=embedding,
+                    )
+                    for index, (chunk, embedding) in enumerate(
+                        zip(chunks, embedding_content, strict=True)
+                    )
+                ]
+            )
+            await self.db.execute(
+                update(File)
+                .where(File.id == owned_file_id)
+                .values(chunk_count=len(chunks))
+            )
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise

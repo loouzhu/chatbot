@@ -6,6 +6,7 @@ from uuid import uuid4
 import olefile
 import oss2
 from fastapi import UploadFile
+from openai import AsyncOpenAI
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 from unstructured.cleaners.core import clean
@@ -22,6 +23,11 @@ from app.features.rag.repository import FileRepository
 from app.features.rag.schema import FileResponse, FileType, ParsedPage
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+
+embedding_client = AsyncOpenAI(
+    api_key=settings.ALIYUN_CLOUD_EMBEDDING_API_KEY,
+    base_url=settings.ALIYUN_CLOUD_EMBEDDING_BASE_URL,
+)
 
 
 class OSSService:
@@ -88,9 +94,12 @@ class OSSService:
         return await run_in_threadpool(_parse_document, content, file_type)
 
     # 文件内容 embedding
-    async def file_embedding(
-        self,
-    ): ...
+    async def file_embedding(self, text: list[str]):
+        response = await embedding_client.embeddings.create(
+            model="qwen3.7-text-embedding",
+            input=text,
+        )
+        return [item.embedding for item in response.data]
 
     # 获取文件在oss上的路径
     async def get_file_url(self, object_key: str) -> str:
