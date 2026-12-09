@@ -59,6 +59,20 @@ class OSSService:
 
         return {"object_name": object_name, "status": result.status}
 
+    # 获取文件在oss上的路径
+    async def get_file_url(self, object_key: str) -> str:
+        return self.bucket.sign_url(
+            method="GET",
+            key=object_key,
+            expires=3600,
+            slash_safe=True,
+        )
+
+
+class FileService:
+    def __init__(self, oss_service: OSSService) -> None:
+        self.oss_service = oss_service
+
     # 文件上传
     async def upload(
         self, file: UploadFile, db: AsyncSession, *, user_id: str
@@ -67,8 +81,10 @@ class OSSService:
         origin_name = file.filename if file.filename is not None else "file"
         file_type = await get_file_type(file)
         object_name = f"knowledge-base/{origin_name}-{uuid4()}.{file_type}"
-        file_info = await self.store_origin_file(file.file, object_name)
-        file_url = await self.get_file_url(object_key=file_info["object_name"])
+        file_info = await self.oss_service.store_origin_file(file.file, object_name)
+        file_url = await self.oss_service.get_file_url(
+            object_key=file_info["object_name"]
+        )
         file_metadata = await repository.store_file_metadata(
             file_name=object_name,
             file_url=file_url,
@@ -101,22 +117,12 @@ class OSSService:
         )
         return [item.embedding for item in response.data]
 
-    # 获取文件在oss上的路径
-    async def get_file_url(self, object_key: str) -> str:
-        return self.bucket.sign_url(
-            method="GET",
-            key=object_key,
-            expires=3600,
-            slash_safe=True,
-        )
-
-
-async def get_knowledge_base_files(
-    user_id: str, db: AsyncSession
-) -> list[FileResponse]:
-    repository = FileRepository(db)
-    files = await repository.get_all_files(user_id=user_id)
-    return [to_file_response(file) for file in files]
+    async def get_knowledge_base_files(
+        self, user_id: str, db: AsyncSession
+    ) -> list[FileResponse]:
+        repository = FileRepository(db)
+        files = await repository.get_all_files(user_id=user_id)
+        return [to_file_response(file) for file in files]
 
 
 async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
