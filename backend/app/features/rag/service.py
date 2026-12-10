@@ -1,4 +1,6 @@
+import asyncio
 import io
+import logging
 import zipfile
 from shutil import which
 from uuid import uuid4
@@ -10,6 +12,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from openai import AsyncOpenAI
 from qdrant_client import AsyncQdrantClient, models
+from qdrant_client.http.exceptions import UnexpectedResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 from unstructured.cleaners.core import clean
@@ -25,9 +28,12 @@ from app.features.rag.model import Chunk, File
 from app.features.rag.repository import FileRepository
 from app.features.rag.schema import FileResponse, FileType, ParsedPage
 
-MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_FILE_SIZE = 5 * 1024 * 1024
 COLLECTION_NAME = "knowledge_chunks"
 VECTOR_DIMENSION = 1024
+EMBEDDING_BATCH_SIZE = 10
+
+logger = logging.getLogger(__name__)
 
 embedding_client = AsyncOpenAI(
     api_key=settings.ALIYUN_CLOUD_EMBEDDING_API_KEY,
@@ -81,36 +87,45 @@ class OSSService:
 
 
 class QDrantService:
-    async def __init__(self) -> None:
+    def __init__(self) -> None:
         self.qdrant_client = AsyncQdrantClient(
             url=settings.QDRANT_CLUSTER_ENDPOINT,
             api_key=settings.QDRANT_API_KEY,
+            check_compatibility=False,
         )
+
+    async def close(self) -> None:
+        await self.qdrant_client.close()
 
     # 初始化集合
     async def ensure_collection(self) -> None:
         if await self.qdrant_client.collection_exists(collection_name=COLLECTION_NAME):
             return
 
-        await self.qdrant_client.create_collection(
-            collection_name=COLLECTION_NAME,
-            vectors_config=models.VectorParams(
-                size=VECTOR_DIMENSION,
-                distance=models.Distance.COSINE,
-            ),
-        )
+        try:
+            await self.qdrant_client.create_collection(
+                collection_name=COLLECTION_NAME,
+                vectors_config=models.VectorParams(
+                    size=VECTOR_DIMENSION,
+                    distance=models.Distance.COSINE,
+                ),
+            )
+        except UnexpectedResponse:
+            # 并发上传时，另一个请求可能已创建集合。
+            if not await self.qdrant_client.collection_exists(COLLECTION_NAME):
+                raise
 
     # 将向量存进Qdrant
     async def store_vectors(
         self,
         chunks: list[Chunk],
         vectors: list[list[float]],
-    ):
+    ) -> None:
         points = []
-        for chunk, vector in zip(chunks, vectors):
+        for chunk, vector in zip(chunks, vectors, strict=True):
             points.append(
                 models.PointStruct(
-                    id=uuid4(),
+                    id=chunk.id,
                     vector=vector,
                     payload={
                         "chunk_id": chunk.id,
@@ -122,6 +137,20 @@ class QDrantService:
         await self.qdrant_client.upsert(
             collection_name=COLLECTION_NAME,
             points=points,
+            wait=True,
+        )
+
+    async def delete_file_vectors(self, file_id: str) -> None:
+        await self.qdrant_client.delete(
+            collection_name=COLLECTION_NAME,
+            points_selector=models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="file_id", match=models.MatchValue(value=file_id)
+                    )
+                ],
+            ),
+            wait=True,
         )
 
     # 检索向量
@@ -137,7 +166,12 @@ class QDrantService:
 
 # 文件上传
 async def upload(
-    file: UploadFile, db: AsyncSession, *, user_id: str, oss_service: OSSService
+    file: UploadFile,
+    db: AsyncSession,
+    *,
+    user_id: str,
+    oss_service: OSSService,
+    qdrant_service: QDrantService,
 ) -> FileResponse:
     repository = FileRepository(db)
     origin_name = file.filename if file.filename is not None else "file"
@@ -150,6 +184,42 @@ async def upload(
         file_url=file_url,
         user_id=user_id,
     )
+    file_id = file_metadata.id
+    vector_write_started = False
+    try:
+        pages = await file_parse(file, FileType(file_type))
+        documents = await run_in_threadpool(divide_content, file_id, pages)
+        if not documents:
+            raise AppException(
+                status_code=422,
+                message="文件没有可用于索引的文本",
+                code="NO_INDEXABLE_TEXT",
+            )
+
+        chunks = await repository.store_chunks(
+            file_metadata,
+            chunks=[(doc.page_content, doc.metadata["page"]) for doc in documents],
+        )
+        await qdrant_service.ensure_collection()
+        for start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
+            batch = chunks[start : start + EMBEDDING_BATCH_SIZE]
+            vectors = await file_embedding([chunk.content for chunk in batch])
+            vector_write_started = True
+            await qdrant_service.store_vectors(batch, vectors)
+        await repository.set_file_status(file_id, "completed")
+    except (Exception, asyncio.CancelledError):
+        try:
+            await db.rollback()
+            await repository.set_file_status(file_id, "failed")
+        except Exception:
+            logger.exception("更新文件 %s 的失败状态时出错", file_id)
+        if vector_write_started:
+            try:
+                await qdrant_service.delete_file_vectors(file_id)
+            except Exception:
+                logger.exception("清理文件 %s 的 Qdrant 向量时出错", file_id)
+        raise
+
     return to_file_response(file_metadata)
 
 
@@ -177,20 +247,31 @@ async def get_knowledge_base_files(
 
 
 # 文件内容 embedding
-async def file_embedding(self, text: str | list[str]):
+async def file_embedding(text: str | list[str]) -> list[list[float]]:
     response = await embedding_client.embeddings.create(
         model="qwen3.7-text-embedding",
         input=text,
         dimensions=VECTOR_DIMENSION,
     )
-    return [item.embedding for item in response.data]
+    items = sorted(response.data, key=lambda item: item.index)
+    expected_count = 1 if isinstance(text, str) else len(text)
+    if len(items) != expected_count or any(
+        item.index != index or len(item.embedding) != VECTOR_DIMENSION
+        for index, item in enumerate(items)
+    ):
+        raise AppException(
+            message="向量服务返回的数据不完整", code="INVALID_EMBEDDING_DATA"
+        )
+    return [item.embedding for item in items]
 
 
 # 阅读上传的文件(目前只允许读小文件)
-async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
+async def _read_upload(
+    file: UploadFile, *, rewind: bool = False, size: int = -1
+) -> bytes:
     try:
         await file.seek(0)
-        content = await file.read()
+        content = await file.read(size)
         if rewind:
             await file.seek(0)
         return content
@@ -203,12 +284,12 @@ async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
 
 # 获取文件类型
 async def get_file_type(file: UploadFile):
-    content = await _read_upload(file, rewind=True)
+    content = await _read_upload(file, rewind=True, size=MAX_FILE_SIZE + 1)
     try:
         if len(content) > MAX_FILE_SIZE:
             raise AppException(
                 status_code=400,
-                message=f"文件不能超过{MAX_FILE_SIZE}MB",
+                message=f"文件不能超过{MAX_FILE_SIZE / 1024 / 1024}MB",
                 code="FILE_SIZE_ERROR",
             )
         # 判断 pdf

@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -5,9 +7,22 @@ from app.db.session import get_db
 from app.features.auth.dependence import get_current_user
 from app.features.auth.model import User
 from app.features.rag.schema import FileResponse
-from app.features.rag.service import OSSService, get_knowledge_base_files, upload
+from app.features.rag.service import (
+    OSSService,
+    QDrantService,
+    get_knowledge_base_files,
+    upload,
+)
 
 rag_router = APIRouter(prefix="/rag", tags=["Rag"])
+
+
+async def get_qdrant_service() -> AsyncIterator[QDrantService]:
+    service = QDrantService()
+    try:
+        yield service
+    finally:
+        await service.close()
 
 
 # 上传文件
@@ -21,8 +36,15 @@ async def upload_file(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     oss_service: OSSService = Depends(OSSService),
+    qdrant_service: QDrantService = Depends(get_qdrant_service),
 ) -> FileResponse:
-    return await upload(file=file, db=db, user_id=user.id, oss_service=oss_service)
+    return await upload(
+        file=file,
+        db=db,
+        user_id=user.id,
+        oss_service=oss_service,
+        qdrant_service=qdrant_service,
+    )
 
 
 @rag_router.get("/all-files", response_model=list[FileResponse])
