@@ -6,7 +6,10 @@ from uuid import uuid4
 import olefile
 import oss2
 from fastapi import UploadFile
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from openai import AsyncOpenAI
+from qdrant_client import AsyncQdrantClient, models
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 from unstructured.cleaners.core import clean
@@ -18,15 +21,23 @@ from unstructured.partition.text import partition_text
 
 from app.core.config import settings
 from app.core.exceptions import AppException
-from app.features.rag.model import File
+from app.features.rag.model import Chunk, File
 from app.features.rag.repository import FileRepository
 from app.features.rag.schema import FileResponse, FileType, ParsedPage
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+COLLECTION_NAME = "knowledge_chunks"
+VECTOR_DIMENSION = 1024
 
 embedding_client = AsyncOpenAI(
     api_key=settings.ALIYUN_CLOUD_EMBEDDING_API_KEY,
     base_url=settings.ALIYUN_CLOUD_EMBEDDING_BASE_URL,
+)
+
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=100,
+    chunk_overlap=10,
+    add_start_index=True,
 )
 
 
@@ -69,62 +80,113 @@ class OSSService:
         )
 
 
-class FileService:
-    def __init__(self, oss_service: OSSService) -> None:
-        self.oss_service = oss_service
-
-    # 文件上传
-    async def upload(
-        self, file: UploadFile, db: AsyncSession, *, user_id: str
-    ) -> FileResponse:
-        repository = FileRepository(db)
-        origin_name = file.filename if file.filename is not None else "file"
-        file_type = await get_file_type(file)
-        object_name = f"knowledge-base/{origin_name}-{uuid4()}.{file_type}"
-        file_info = await self.oss_service.store_origin_file(file.file, object_name)
-        file_url = await self.oss_service.get_file_url(
-            object_key=file_info["object_name"]
+class QDrantService:
+    async def __init__(self) -> None:
+        self.qdrant_client = AsyncQdrantClient(
+            url=settings.QDRANT_CLUSTER_ENDPOINT,
+            api_key=settings.QDRANT_API_KEY,
         )
-        file_metadata = await repository.store_file_metadata(
-            file_name=object_name,
-            file_url=file_url,
-            user_id=user_id,
-        )
-        return to_file_response(file_metadata)
 
-    # 文件解析与数据清洗
-    async def file_parse(
+    # 初始化集合
+    async def ensure_collection(self) -> None:
+        if await self.qdrant_client.collection_exists(collection_name=COLLECTION_NAME):
+            return
+
+        await self.qdrant_client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=models.VectorParams(
+                size=VECTOR_DIMENSION,
+                distance=models.Distance.COSINE,
+            ),
+        )
+
+    # 将向量存进Qdrant
+    async def store_vectors(
         self,
-        file: UploadFile,
-        type: FileType,
-    ) -> list[ParsedPage]:
-        try:
-            file_type = FileType(type)
-        except ValueError as exc:
-            raise AppException(
-                status_code=400,
-                message="不支持的文件类型",
-                code="FILE_TYPE_ERROR",
-            ) from exc
-        content = await _read_upload(file)
-        return await run_in_threadpool(_parse_document, content, file_type)
-
-    # 文件内容 embedding
-    async def file_embedding(self, text: list[str]):
-        response = await embedding_client.embeddings.create(
-            model="qwen3.7-text-embedding",
-            input=text,
+        chunks: list[Chunk],
+        vectors: list[list[float]],
+    ):
+        points = []
+        for chunk, vector in zip(chunks, vectors):
+            points.append(
+                models.PointStruct(
+                    id=uuid4(),
+                    vector=vector,
+                    payload={
+                        "chunk_id": chunk.id,
+                        "file_id": chunk.file_id,
+                        "page": chunk.page_number,
+                    },
+                )
+            )
+        await self.qdrant_client.upsert(
+            collection_name=COLLECTION_NAME,
+            points=points,
         )
-        return [item.embedding for item in response.data]
 
-    async def get_knowledge_base_files(
-        self, user_id: str, db: AsyncSession
-    ) -> list[FileResponse]:
-        repository = FileRepository(db)
-        files = await repository.get_all_files(user_id=user_id)
-        return [to_file_response(file) for file in files]
+    # 检索向量
+    async def search_vectors(self, query_vector: list[float]):
+        result = await self.qdrant_client.query_points(
+            collection_name=COLLECTION_NAME,
+            query=query_vector,
+            limit=5,
+            with_payload=True,
+        )
+        return result.points
 
 
+# 文件上传
+async def upload(
+    file: UploadFile, db: AsyncSession, *, user_id: str, oss_service: OSSService
+) -> FileResponse:
+    repository = FileRepository(db)
+    origin_name = file.filename if file.filename is not None else "file"
+    file_type = await get_file_type(file)
+    object_name = f"knowledge-base/{origin_name}-{uuid4()}.{file_type}"
+    file_info = await oss_service.store_origin_file(file.file, object_name)
+    file_url = await oss_service.get_file_url(object_key=file_info["object_name"])
+    file_metadata = await repository.store_file_metadata(
+        file_name=object_name,
+        file_url=file_url,
+        user_id=user_id,
+    )
+    return to_file_response(file_metadata)
+
+
+# 文件解析与数据清洗
+async def file_parse(file: UploadFile, type: FileType) -> list[ParsedPage]:
+    try:
+        file_type = FileType(type)
+    except ValueError as exc:
+        raise AppException(
+            status_code=400,
+            message="不支持的文件类型",
+            code="FILE_TYPE_ERROR",
+        ) from exc
+    content = await _read_upload(file)
+    return await run_in_threadpool(_parse_document, content, file_type)
+
+
+# 获取知识库文件
+async def get_knowledge_base_files(
+    user_id: str, db: AsyncSession
+) -> list[FileResponse]:
+    repository = FileRepository(db)
+    files = await repository.get_all_files(user_id=user_id)
+    return [to_file_response(file) for file in files]
+
+
+# 文件内容 embedding
+async def file_embedding(self, text: str | list[str]):
+    response = await embedding_client.embeddings.create(
+        model="qwen3.7-text-embedding",
+        input=text,
+        dimensions=VECTOR_DIMENSION,
+    )
+    return [item.embedding for item in response.data]
+
+
+# 阅读上传的文件(目前只允许读小文件)
 async def _read_upload(file: UploadFile, *, rewind: bool = False) -> bytes:
     try:
         await file.seek(0)
@@ -226,6 +288,22 @@ def _parse_document(content: bytes, file_type: FileType) -> list[ParsedPage]:
     return [
         ParsedPage(page=page, content="\n".join(texts)) for page, texts in pages.items()
     ]
+
+
+# 文件内容分块
+def divide_content(file_id: str, pages: list[ParsedPage]):
+    docs = [
+        Document(
+            page_content=page.content,
+            metadata={
+                "file_id": file_id,
+                "page": page.page,
+            },
+        )
+        for page in pages
+    ]
+    chunks = splitter.split_documents(docs)
+    return chunks
 
 
 def is_docx(content: bytes) -> bool:
