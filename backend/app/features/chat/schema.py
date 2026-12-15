@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from app.core.exceptions import AppException
 from app.features.chat.constant import (
     CONVERSATION_TITLE_MAX_LENGTH,
@@ -8,7 +10,6 @@ from app.features.chat.constant import (
     MessageStatus,
 )
 from app.integrations.llm.base import LLMMessage
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # 输入消息模型

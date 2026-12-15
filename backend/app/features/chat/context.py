@@ -22,6 +22,7 @@ def valid_context_with_window(
 ) -> ContextInfo:
     # 此方法在用户有新输入时调用，messages包含用户最新输入
     used_token = 0
+    # 当前对话消息上下文部分
     included_message = []
     for message in messages:
         if message.status != MessageStatus.COMPLETED:

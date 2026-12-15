@@ -37,6 +37,7 @@ from app.features.chat.schema import (
     UpstreamStreamInterrupted,
 )
 from app.features.chat.utils import require_conversation_access
+from app.features.rag.service import QDrantService, content_embedding
 from app.integrations.llm.base import LLMClient, LLMException, LLMMessage
 from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (
@@ -55,6 +56,9 @@ memory_tasks: set[asyncio.Task[None]] = set()
 SUMMARY_TRIGGER_TOKENS = 8192
 SUMMARY_BATCH_TOKENS = 4096
 MEMORY_CONTEXT_TOKENS = 2048
+
+
+qdrant_service = QDrantService()
 
 
 class ChatService:
@@ -116,8 +120,11 @@ class ChatService:
                         summary_task.add_done_callback(summary_tasks.discard)
                         memory_task = asyncio.create_task(
                             update_memory_in_background(
-                                user_id, conversation_id, message_id,
-                                new_user_content, self.client,
+                                user_id,
+                                conversation_id,
+                                message_id,
+                                new_user_content,
+                                self.client,
                             )
                         )
                         memory_tasks.add(memory_task)
@@ -199,6 +206,7 @@ class ChatService:
         context_info.rest_token = token_limit - context_info.used_token
         return context_info
 
+    # 准备当前对话历史message
     async def _prepare_history_messages(
         self,
         conversation: Conversation,
@@ -206,7 +214,7 @@ class ChatService:
         token_limit: int,
         user_tokens: int,
     ) -> tuple[list[Message], LLMMessage | None, int]:
-        """Save the user input and replace covered history with a fitting summary."""
+        """保存用户输入，并用恰当的摘要替换所涵盖的历史记录。"""
         conversation_id = conversation.id
         new_db_user_message = to_db_message(
             content=new_user_content,
@@ -242,6 +250,7 @@ class ChatService:
                     return history[covered_index + 1 :], summary_message, summary_tokens
         return history, None, 0
 
+    # 准备用户长期记忆
     async def _prepare_long_term_memory(
         self, user_id: str, memory_budget: int
     ) -> tuple[LLMMessage | None, int]:
@@ -276,6 +285,14 @@ class ChatService:
             memory_message = candidate
             memory_tokens = candidate_tokens
         return memory_message, memory_tokens
+
+    # 准备知识
+    async def _prepare_knowledge(self, user_id: str, query: str):
+        if len(query) <= 0:
+            return
+        user_query_points = await content_embedding(query)
+        points = await qdrant_service.search_vectors(user_query_points)
+        # TODO: 看upsert的结构，通过chunk_id找对应的文本然后组织到一起
 
     async def start_new_chat(self, user_id: str) -> ConversationResponse:
         conversation = Conversation(
@@ -410,7 +427,8 @@ class ChatService:
             return
         messages = messages[:generation_index]
         user_indices = [
-            index for index, item in enumerate(messages)
+            index
+            for index, item in enumerate(messages)
             if item.role == MessageRole.USER
         ]
         if not user_indices:
@@ -418,7 +436,7 @@ class ChatService:
         current_user_index = user_indices[-1]
         previous_turns = user_indices[:-1][-7:]
         history = valid_context(
-            messages[previous_turns[0]:current_user_index] if previous_turns else []
+            messages[previous_turns[0] : current_user_index] if previous_turns else []
         )
         memories = await self.repository.get_long_term_memory(user_id=user_id)
         existing_memories = [
@@ -458,8 +476,11 @@ async def update_summary_in_background(
 
 
 async def update_memory_in_background(
-    user_id: str, conversation_id: str, message_id: str,
-    message: str, client: LLMClient,
+    user_id: str,
+    conversation_id: str,
+    message_id: str,
+    message: str,
+    client: LLMClient,
 ) -> None:
     from app.features.chat.repository import ChatRepository
 

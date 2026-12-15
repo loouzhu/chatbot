@@ -30,6 +30,7 @@ from app.features.rag.schema import FileResponse, FileType, ParsedPage
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 COLLECTION_NAME = "knowledge_chunks"
+EMBEDDING_MODEL = "qwen3.7-text-embedding"
 VECTOR_DIMENSION = 1024
 EMBEDDING_BATCH_SIZE = 10
 
@@ -140,6 +141,7 @@ class QDrantService:
             wait=True,
         )
 
+    # 删除某个文件的所有向量
     async def delete_file_vectors(self, file_id: str) -> None:
         await self.qdrant_client.delete(
             collection_name=COLLECTION_NAME,
@@ -154,7 +156,7 @@ class QDrantService:
         )
 
     # 检索向量
-    async def search_vectors(self, query_vector: list[float]):
+    async def search_vectors(self, query_vector: list[list[float]]):
         result = await self.qdrant_client.query_points(
             collection_name=COLLECTION_NAME,
             query=query_vector,
@@ -203,7 +205,7 @@ async def upload(
         await qdrant_service.ensure_collection()
         for start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
             batch = chunks[start : start + EMBEDDING_BATCH_SIZE]
-            vectors = await file_embedding([chunk.content for chunk in batch])
+            vectors = await content_embedding([chunk.content for chunk in batch])
             vector_write_started = True
             await qdrant_service.store_vectors(batch, vectors)
         await repository.set_file_status(file_id, "completed")
@@ -246,10 +248,10 @@ async def get_knowledge_base_files(
     return [to_file_response(file) for file in files]
 
 
-# 文件内容 embedding
-async def file_embedding(text: str | list[str]) -> list[list[float]]:
+# 内容 embedding(兼容处理单句和多句列表)
+async def content_embedding(text: str | list[str]) -> list[list[float]]:
     response = await embedding_client.embeddings.create(
-        model="qwen3.7-text-embedding",
+        model=EMBEDDING_MODEL,
         input=text,
         dimensions=VECTOR_DIMENSION,
     )
@@ -387,6 +389,7 @@ def divide_content(file_id: str, pages: list[ParsedPage]):
     return chunks
 
 
+# 文件类型判断
 def is_docx(content: bytes) -> bool:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as z:
