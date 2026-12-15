@@ -24,6 +24,7 @@ from unstructured.partition.text import partition_text
 
 from app.core.config import settings
 from app.core.exceptions import AppException
+from app.db.session import SessionLocal
 from app.features.rag.model import Chunk, File
 from app.features.rag.repository import FileRepository
 from app.features.rag.schema import FileResponse, FileType, ParsedPage
@@ -156,7 +157,7 @@ class QDrantService:
         )
 
     # 检索向量
-    async def search_vectors(self, query_vector: list[list[float]]):
+    async def search_vectors(self, query_vector: list[float]) -> list[models.ScoredPoint]:
         result = await self.qdrant_client.query_points(
             collection_name=COLLECTION_NAME,
             query=query_vector,
@@ -246,6 +247,11 @@ async def get_knowledge_base_files(
     repository = FileRepository(db)
     files = await repository.get_all_files(user_id=user_id)
     return [to_file_response(file) for file in files]
+
+
+async def can_access_file(file_id: str, user_id: str) -> bool:
+    async with SessionLocal() as db:
+        return await FileRepository(db).exists_for_user(file_id, user_id)
 
 
 # 内容 embedding(兼容处理单句和多句列表)

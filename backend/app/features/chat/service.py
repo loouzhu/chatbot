@@ -37,7 +37,8 @@ from app.features.chat.schema import (
     UpstreamStreamInterrupted,
 )
 from app.features.chat.utils import require_conversation_access
-from app.features.rag.service import QDrantService, content_embedding
+from app.features.rag.repository import ChunkRepository
+from app.features.rag.service import QDrantService, can_access_file, content_embedding
 from app.integrations.llm.base import LLMClient, LLMException, LLMMessage
 from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (
@@ -56,9 +57,6 @@ memory_tasks: set[asyncio.Task[None]] = set()
 SUMMARY_TRIGGER_TOKENS = 8192
 SUMMARY_BATCH_TOKENS = 4096
 MEMORY_CONTEXT_TOKENS = 2048
-
-
-qdrant_service = QDrantService()
 
 
 class ChatService:
@@ -286,13 +284,48 @@ class ChatService:
             memory_tokens = candidate_tokens
         return memory_message, memory_tokens
 
-    # 准备知识
-    async def _prepare_knowledge(self, user_id: str, query: str):
-        if len(query) <= 0:
-            return
-        user_query_points = await content_embedding(query)
-        points = await qdrant_service.search_vectors(user_query_points)
-        # TODO: 看upsert的结构，通过chunk_id找对应的文本然后组织到一起
+    # 准备知识库信息
+    async def _prepare_knowledge(
+        self, user_id: str, query: str
+    ) -> tuple[list[LLMMessage], int]:
+        if not query.strip():
+            return [], 0
+
+        (query_vector,) = await content_embedding(query)
+        qdrant_service = QDrantService()
+        try:
+            points = await qdrant_service.search_vectors(query_vector)
+        finally:
+            await qdrant_service.close()
+
+        chunk_repository = ChunkRepository(self.repository.db)
+        knowledge_base_messages = []
+        knowledge_base_tokens = 0
+        for point in points:
+            payload = point.payload
+            if payload is None:
+                continue
+
+            chunk_id = payload.get("chunk_id")
+            file_id = payload.get("file_id")
+            if not isinstance(chunk_id, str) or not isinstance(file_id, str):
+                continue
+            if not await can_access_file(file_id, user_id):
+                continue
+            try:
+                chunk = await chunk_repository.find_chunk(chunk_id, file_id=file_id)
+            except AppException as exc:
+                if exc.code != "CHUNK_NOT_FOUND":
+                    raise
+                continue
+            knowledge_base_messages.append(
+                LLMMessage(
+                    content=chunk.content,
+                    role=MessageRole.SYSTEM,
+                )
+            )
+            knowledge_base_tokens += get_input_token(chunk.content)
+        return knowledge_base_messages, knowledge_base_tokens
 
     async def start_new_chat(self, user_id: str) -> ConversationResponse:
         conversation = Conversation(
@@ -464,8 +497,6 @@ class ChatService:
 async def update_summary_in_background(
     user_id: str, conversation_id: str, client: LLMClient
 ) -> None:
-    from app.features.chat.repository import ChatRepository
-
     try:
         async with SessionLocal() as session:
             await ChatService(ChatRepository(session), client).update_summary(
@@ -482,8 +513,6 @@ async def update_memory_in_background(
     message: str,
     client: LLMClient,
 ) -> None:
-    from app.features.chat.repository import ChatRepository
-
     try:
         async with SessionLocal() as session:
             await ChatService(ChatRepository(session), client).update_long_term_memory(

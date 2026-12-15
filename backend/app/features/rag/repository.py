@@ -19,6 +19,11 @@ class FileRepository:
         res = await self.db.execute(query)
         return res.scalar_one_or_none()
 
+    async def exists_for_user(self, file_id: str, user_id: str) -> bool:
+        query = select(File.id).where(File.id == file_id, File.user_id == user_id)
+        res = await self.db.execute(query)
+        return res.scalar_one_or_none() is not None
+
     # 存储文件元数据
     async def store_file_metadata(
         self, file_url: str, file_name: str, *, user_id: str | None = None
@@ -81,6 +86,7 @@ class FileRepository:
         await self.db.commit()
         return records
 
+    # 设置文件状态
     async def set_file_status(self, file_id: str, status: str) -> None:
         await self.db.execute(
             update(File)
@@ -88,3 +94,22 @@ class FileRepository:
             .values(status=status, updated_at=datetime.now(timezone.utc))
         )
         await self.db.commit()
+
+
+class ChunkRepository:
+    def __init__(self, db: AsyncSession = Depends(get_db)):
+        self.db = db
+
+    async def find_chunk(self, chunk_id: str, *, file_id: str | None = None) -> Chunk:
+        query = select(Chunk).where(Chunk.id == chunk_id)
+        if file_id is not None:
+            query = query.where(Chunk.file_id == file_id)
+        res = await self.db.execute(query)
+        chunk = res.scalar_one_or_none()
+        if chunk is None:
+            raise AppException(
+                message="未找到分块",
+                code="CHUNK_NOT_FOUND",
+                status_code=404,
+            )
+        return chunk
