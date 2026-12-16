@@ -40,13 +40,13 @@ class ChatRepository:
         )
 
         if exist_message is None:
-            raise AppException("消息不存在", "NOT_FOUND", 404)
+            raise AppException("消息不存在", 404)
 
         if (
             exist_message.status in MessageTerminalStatus
             and message.status != exist_message.status
         ):
-            raise AppException("终态不能修改", "MESSAGE_ALREADY_FINISHED", 409)
+            raise AppException("终态不能修改", 409)
 
         query = (
             update(Message)

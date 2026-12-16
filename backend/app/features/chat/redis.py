@@ -11,8 +11,4 @@ async def send_message_limit(user_id: str):
     )
     allow = await redis_client.set(name=limit_key, value="send_message", nx=True, ex=5)
     if not allow:
-        raise AppException(
-            message="发送太频繁",
-            code="TOO_MANY_REQUESTS",
-            status_code=429,
-        )
+        raise AppException("发送太频繁", 429)

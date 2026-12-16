@@ -4,8 +4,7 @@ export const API_BASE_URL =
 
 interface ApiErrorPayload {
   message: string;
-  code: string | null;
-  status_code: number;
+  code: number;
 }
 
 export interface RequestOptions extends Omit<RequestInit, "body" | "headers"> {
@@ -15,13 +14,11 @@ export interface RequestOptions extends Omit<RequestInit, "body" | "headers"> {
 }
 
 export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string | null;
+  readonly code: number;
 
-  constructor(message: string, status: number, code: string | null = null) {
+  constructor(message: string, code: number) {
     super(message);
     this.name = "ApiError";
-    this.status = status;
     this.code = code;
   }
 }
@@ -33,8 +30,9 @@ export async function readApiError(response: Response): Promise<ApiError> {
     if (typeof error.message === "string" && error.message.trim()) {
       return new ApiError(
         error.message,
-        response.status,
-        typeof error.code === "string" ? error.code : null,
+        typeof error.code === "number" && Number.isInteger(error.code)
+          ? error.code
+          : response.status,
       );
     }
   }

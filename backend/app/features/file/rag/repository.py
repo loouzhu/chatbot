@@ -31,11 +31,7 @@ class FileRepository:
         file_metadata = await self.find_file(file_name)
         if file_metadata is None:
             if user_id is None:
-                raise AppException(
-                    message="新文件必须提供用户标识",
-                    code="USER_ID_REQUIRED",
-                    status_code=422,
-                )
+                raise AppException("新文件必须提供用户标识", 422)
             file_metadata = File(
                 user_id=user_id,
                 file_name=file_name,
@@ -45,11 +41,7 @@ class FileRepository:
             self.db.add(file_metadata)
         else:
             if user_id is not None and file_metadata.user_id != user_id:
-                raise AppException(
-                    message="文件名已存在",
-                    code="FILE_NAME_CONFLICT",
-                    status_code=409,
-                )
+                raise AppException("文件名已存在", 409)
             file_metadata.file_url = file_url
             file_metadata.status = "pending"
             file_metadata.updated_at = datetime.now(timezone.utc)
@@ -107,9 +99,5 @@ class ChunkRepository:
         res = await self.db.execute(query)
         chunk = res.scalar_one_or_none()
         if chunk is None:
-            raise AppException(
-                message="未找到分块",
-                code="CHUNK_NOT_FOUND",
-                status_code=404,
-            )
+            raise AppException("未找到分块", 404)
         return chunk

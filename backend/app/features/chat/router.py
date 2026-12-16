@@ -41,12 +41,10 @@ async def request_message(
 ):
     await send_message_limit(user.id)
 
+    events = await service.stream_message(request.content, conversation_id, user.id)
+
     async def event_generator():
-        async for event in service.stream_message(
-            request.content,
-            conversation_id,
-            user.id,
-        ):
+        async for event in events:
             yield f"data: {event.model_dump_json()}\n\n"
 
     return StreamingResponse(

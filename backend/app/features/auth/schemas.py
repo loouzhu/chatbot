@@ -17,21 +17,21 @@ class RegisterRequest(BaseModel):
     @classmethod
     def validate_username(cls, v: str) -> str:
         if len(v) < 3 or len(v) > 20:
-            raise AppException("用户名长度应为3-20个字符", "INVALID_USERNAME", 400)
+            raise AppException("用户名长度应为3-20个字符", 400)
         return v
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
         if len(v) < 6 or len(v) > 64:
-            raise AppException("密码长度应为6-64个字符", "INVALID_PASSWORD", 400)
+            raise AppException("密码长度应为6-64个字符", 400)
         return v
 
     # 跨字段验证使用model_validator
     @model_validator(mode="after")
     def validate_confirm_password(self) -> "RegisterRequest":
         if self.password != self.confirm_password:
-            raise AppException("两次输入的密码不一致", "PASSWORD_MISMATCH", 400)
+            raise AppException("两次输入的密码不一致", 400)
         return self
 
     model_config = {"validate_assignment": True}
@@ -115,9 +115,7 @@ class PasswordResetRequest(BaseModel):
             any(not char.isalpha() and char not in digits for char in password),
         )
         if sum(categories) < 2:
-            raise AppException(
-                "密码至少包含字母、数字、特殊字符中的两种", "INVALID_PASSWORD", 400
-            )
+            raise AppException("密码至少包含字母、数字、特殊字符中的两种", 400)
         return password
 
 

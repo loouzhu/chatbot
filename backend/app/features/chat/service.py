@@ -76,6 +76,17 @@ class ChatService:
             conversation_id=conversation_id,
             user_id=user_id,
         )
+        return self._generate_message_events(
+            context_info.messages, new_user_content, conversation_id, user_id
+        )
+
+    async def _generate_message_events(
+        self,
+        messages: list[LLMMessage],
+        new_user_content: str,
+        conversation_id: str,
+        user_id: str,
+    ) -> AsyncIterator[StreamResponse]:
         lifecycle = MessageLifecycle(self.repository)
         message = await lifecycle.create(conversation_id)
         message_id = message.id
@@ -88,9 +99,7 @@ class ChatService:
         try:
             yield created_event(message)
             generation_started = False
-            async with aclosing(
-                stream_llm_events(self.client, context_info.messages)
-            ) as events:
+            async with aclosing(stream_llm_events(self.client, messages)) as events:
                 async for event in events:
                     if isinstance(event, Delta):
                         full_content += event.text
@@ -166,18 +175,11 @@ class ChatService:
         )
         token_limit = self.client.context_window - self.client.max_output_len
         if token_limit <= 0:
-            raise LLMException(
-                message="模型上下文窗口配置错误",
-                code="INVALID_CONTEXT_WINDOW",
-                model_name=self.client.model,
-            )
+            raise LLMException("模型上下文窗口配置错误", model_name=self.client.model)
         user_tokens = get_input_token(new_user_content)
         if user_tokens > token_limit:
             raise LLMException(
-                message="输入长度超过上下文限制",
-                code="OUT OF LIMIT",
-                model_name=self.client.model,
-                status_code=422,
+                "输入长度超过上下文限制", model_name=self.client.model, code=422
             )
         history, summary_message, summary_tokens = await self._prepare_history_messages(
             conversation, new_user_content, token_limit, user_tokens
@@ -316,7 +318,7 @@ class ChatService:
             try:
                 chunk = await chunk_repository.find_chunk(chunk_id, file_id=file_id)
             except AppException as exc:
-                if exc.code != "CHUNK_NOT_FOUND":
+                if exc.code != 404:
                     raise
                 continue
             knowledge_base_messages.append(
@@ -360,7 +362,7 @@ class ChatService:
     ) -> None:
         await require_conversation_access(user_id, conversation_id, self.repository)
         if not await self.repository.set_title(conversation_id, title):
-            raise AppException("未找到对话", "NOT_FOUND", 404)
+            raise AppException("未找到对话", 404)
 
     async def delete_conversation(self, user_id: str, conversation_id: str):
         await require_conversation_access(user_id, conversation_id, self.repository)
@@ -375,7 +377,7 @@ class ChatService:
         await require_conversation_access(user_id, conversation_id, self.repository)
         message = await self.repository.find_message(conversation_id, message_id)
         if not message:
-            raise AppException("未找到消息", "NOT_FOUND", 404)
+            raise AppException("未找到消息", 404)
         await generation_registry.cancel_and_wait(message_id)
 
     async def update_summary(self, user_id: str, conversation_id: str) -> None:
@@ -488,11 +490,7 @@ class ChatService:
             new_long_term_memory=new_long_term_memory,
         )
         if not res:
-            raise AppException(
-                message="更新用户长期记忆失败",
-                code="UPDATE_MEMORY_FAILED",
-                status_code=500,
-            )
+            raise AppException("更新用户长期记忆失败", 500)
 
 
 async def update_summary_in_background(

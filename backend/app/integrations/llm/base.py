@@ -2,11 +2,12 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Protocol, cast
 
-from app.core.exceptions import AppException
-from app.features.chat.constant import MessageRole
 from openai import AsyncOpenAI
 from openai.types.responses import ResponseInputItemParam, ResponseStreamEvent
 from pydantic import BaseModel
+
+from app.core.exceptions import AppException
+from app.features.chat.constant import MessageRole
 
 
 class LLMMessage(BaseModel):
@@ -19,10 +20,9 @@ class LLMException(AppException):
         self,
         message: str,
         model_name: str,
-        code: str | None = None,
-        status_code: int = 500,
-    ):
-        super().__init__(message, code, status_code)
+        code: int = 500,
+    ) -> None:
+        super().__init__(message, code)
         self.model_name = model_name
 
 
@@ -69,7 +69,7 @@ class LLMProvider:
         api_key: str,
         model: str,
         api_url: str,
-        error_cls: type[Exception],
+        error_cls: type[LLMException],
         context_window: int,
         max_output_len: int,
     ):
@@ -84,11 +84,11 @@ class LLMProvider:
         self, messages: list[LLMMessage]
     ) -> AsyncGenerator[ResponseStreamEvent, None]:
         if not self.api_key:
-            raise self.error_cls("缺少APIKey")
+            raise self.error_cls("缺少APIKey", model_name=self.model)
         if not self.model:
-            raise self.error_cls("缺少模型名称")
+            raise self.error_cls("缺少模型名称", model_name=self.model)
         if not self.api_url:
-            raise self.error_cls("缺少API地址")
+            raise self.error_cls("缺少API地址", model_name=self.model)
         client = AsyncOpenAI(
             api_key=self.api_key,
             base_url=self.api_url,
@@ -104,12 +104,7 @@ class LLMProvider:
         token_limit = self.context_window - self.max_output_len
 
         if token_limit <= 0:
-            raise LLMException(
-                message="模型上下文窗口配置错误",
-                code="INVALID_CONTEXT_WINDOW",
-                model_name=self.model,
-                status_code=500,
-            )
+            raise LLMException("模型上下文窗口配置错误", model_name=self.model)
         try:
             async for chunk in stream:
                 yield chunk
@@ -122,11 +117,7 @@ class LLMProvider:
         messages_to_summarize: list[LLMMessage],
     ) -> str:
         if not self.api_key or not self.model or not self.api_url:
-            raise LLMException(
-                message="摘要模型配置不完整",
-                code="INVALID_SUMMARY_CONFIG",
-                model_name=self.model,
-            )
+            raise LLMException("摘要模型配置不完整", model_name=self.model)
         client = AsyncOpenAI(
             api_key=self.api_key,
             base_url=self.api_url,
@@ -153,18 +144,10 @@ class LLMProvider:
             ),
         )
         if res.status != "completed":
-            raise LLMException(
-                message="摘要生成未完成",
-                code="INCOMPLETE_SUMMARY",
-                model_name=self.model,
-            )
+            raise LLMException("摘要生成未完成", model_name=self.model)
         summary = res.output_text.strip()
         if not summary:
-            raise LLMException(
-                message="摘要模型没有返回内容",
-                code="EMPTY_SUMMARY",
-                model_name=self.model,
-            )
+            raise LLMException("摘要模型没有返回内容", model_name=self.model)
         return summary
 
     async def long_term_memory(
@@ -174,11 +157,7 @@ class LLMProvider:
         existing_memories: list[dict[str, str | None]],
     ) -> str:
         if not self.api_key or not self.model or not self.api_url:
-            raise LLMException(
-                message="摘要模型配置不完整",
-                code="INVALID_SUMMARY_CONFIG",
-                model_name=self.model,
-            )
+            raise LLMException("摘要模型配置不完整", model_name=self.model)
         client = AsyncOpenAI(
             api_key=self.api_key,
             base_url=self.api_url,
@@ -205,10 +184,6 @@ class LLMProvider:
             ),
         )
         if res.status != "completed":
-            raise LLMException(
-                message="长期记忆生成未完成",
-                code="INCOMPLETE_SUMMARY",
-                model_name=self.model,
-            )
+            raise LLMException("长期记忆生成未完成", model_name=self.model)
         summary = res.output_text.strip()
         return summary

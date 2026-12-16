@@ -25,17 +25,10 @@ async def _read_upload(
         if rewind:
             await file.seek(0)
     except (OSError, ValueError) as exc:
-        raise AppException(
-            message="读取上传文件失败",
-            code="FILE_READ_FAILED",
-        ) from exc
+        raise AppException("读取上传文件失败", 500) from exc
 
     if len(content) > max_size:
-        raise AppException(
-            status_code=400,
-            message=f"文件不能超过{max_size / 1024 / 1024}MB",
-            code="FILE_SIZE_ERROR",
-        )
+        raise AppException(f"文件不能超过{max_size / 1024 / 1024}MB", 400)
     return content
 
 
@@ -56,18 +49,10 @@ async def get_file_type(file: UploadFile, *, max_size: int) -> FileType:
         if is_txt(content):
             return FileType.TXT
 
-        raise AppException(
-            status_code=400,
-            message="不支持的文件类型",
-            code="FILE_TYPE_ERROR",
-        )
+        raise AppException("不支持的文件类型", 400)
 
     except UnicodeDecodeError as exc:
-        raise AppException(
-            status_code=400,
-            message="不支持的文本编码",
-            code="ENCODE_NOT_SUPPORT",
-        ) from exc
+        raise AppException("不支持的文本编码", 400) from exc
 
 
 async def file_parse(
@@ -76,11 +61,7 @@ async def file_parse(
     try:
         file_type = FileType(file_type)
     except ValueError as exc:
-        raise AppException(
-            status_code=400,
-            message="不支持的文件类型",
-            code="FILE_TYPE_ERROR",
-        ) from exc
+        raise AppException("不支持的文件类型", 400) from exc
     content = await _read_upload(file, max_size=max_size)
     return await run_in_threadpool(_parse_file, content, file_type)
 
@@ -88,10 +69,7 @@ async def file_parse(
 # 文件内容解析
 def _parse_file(content: bytes, file_type: FileType) -> list[ParsedPage]:
     if file_type == FileType.DOC and which("soffice") is None:
-        raise AppException(
-            message="未找到 LibreOffice 转换程序",
-            code="WORD_CONVERTER_UNAVAILABLE",
-        )
+        raise AppException("未找到 LibreOffice 转换程序", 500)
 
     try:
         with io.BytesIO(content) as file:
@@ -107,19 +85,12 @@ def _parse_file(content: bytes, file_type: FileType) -> list[ParsedPage]:
                 case FileType.TXT:
                     elements = partition_text(file=file, encoding="utf-8")
     except UnicodeDecodeError as exc:
-        raise AppException(
-            status_code=400,
-            message="不支持的文本编码",
-            code="ENCODE_NOT_SUPPORT",
-        ) from exc
+        raise AppException("不支持的文本编码", 400) from exc
     except Exception as exc:
-        raise AppException(
-            message=f"解析 {file_type.value.upper()} 失败",
-            code=f"{file_type.value.upper()}_PARSE_FAILED",
-        ) from exc
+        raise AppException(f"解析 {file_type.value.upper()} 失败", 500) from exc
 
     if file_type == FileType.PDF and not elements:
-        raise AppException(message="解析 PDF 失败", code="PDF_PARSE_FAILED")
+        raise AppException("解析 PDF 失败", 500)
 
     pages: dict[int | None, list[str]] = {}
     pdf_page = 1

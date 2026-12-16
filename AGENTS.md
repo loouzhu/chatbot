@@ -58,7 +58,7 @@ backend/
 
 - 业务模块已有 `router.py`、`service.py`、`repository.py`、`model.py` 和 Pydantic schema 的分工。路由处理 HTTP 与依赖注入，服务组织业务，Repository 负责持久化。修改现有模块沿用各自的命名，认证使用 `schemas.py`，聊天使用 `schema.py`。
 - ORM 模型继承 `app.db.base.Base`，请求通过 `Depends(get_db)` 获取 `AsyncSession`，后台摘要使用独立 Session。新增 ORM 模型时，确保 Alembic 可通过 `migrations/env.py` 导入模型并发现其元数据。表结构变更通过 Alembic 版本迁移。见 [session.py](backend/app/db/session.py)、[migrations/env.py](backend/migrations/env.py) 和 [后台摘要入口](backend/app/features/chat/service.py#L388)。
-- 通过 `AppException` 表达业务异常。全局异常处理返回包含 `message`、`code`、`status_code` 的 JSON，参数校验错误为 HTTP 422 / `VALIDATION_ERROR`。进入异常处理器的 5xx 错误向客户端返回通用提示。成功响应按各自 schema 定义。见 [main.py](backend/app/main.py#L18)。
+- 通过 `AppException(message: str, code: int)` 表达业务异常。全局异常处理返回包含 `message` 和整数 `code` 的 JSON，`code` 与 HTTP 状态一致。参数校验错误为 422。进入异常处理器的 5xx 错误向客户端返回通用提示。成功响应按各自 schema 定义。见 [main.py](backend/app/main.py#L18)。
 - 受保护接口通过 `Authorization: Bearer <token>` 与 `get_current_user` 鉴权。前端把令牌保存到 `localStorage` 的 `token` 键，后端验证数据库中的 SHA-256 摘要与有效期。登录令牌有效期为 7 天，新登录会撤销该用户的旧令牌。密码使用 bcrypt 哈希。具体对话操作还会检查归属。见 [dependence.py](backend/app/features/auth/dependence.py)、[认证 Repository](backend/app/features/auth/repository.py)、[security.py](backend/app/core/security.py) 和 [对话访问校验](backend/app/features/chat/utils.py)。
 - Redis 用于验证码和频率限制，键由 `app/cache/key.py` 统一生成，格式为 `business:purpose:resource:identifier`。邮箱验证码分注册、登录和重置密码三个用途，当前有效期 5 分钟，同一用途和邮箱的发送间隔为 60 秒。聊天发送按用户限频，间隔为 5 秒。见 [key.py](backend/app/cache/key.py)、[认证服务](backend/app/features/auth/service.py#L45) 和 [聊天限频](backend/app/features/chat/redis.py)。
 

@@ -27,10 +27,7 @@ class OSSService:
         try:
             result = await run_in_threadpool(self.bucket.put_object, object_name, file)
         except (oss2.exceptions.OssError, OSError, ValueError) as exc:
-            raise AppException(
-                message="保存原始文件失败",
-                code="FILE_STORAGE_FAILED",
-            ) from exc
+            raise AppException("保存原始文件失败", 500) from exc
 
         return {"object_name": object_name, "status": result.status}
 

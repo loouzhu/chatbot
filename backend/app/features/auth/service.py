@@ -51,7 +51,7 @@ async def generate_verify_code(email: str, purpose: str = "register") -> str:
     limit_key = send_limit_key("auth", purpose, email)
 
     if not await redis_client.set(name=limit_key, value="1", ex=60, nx=True):
-        raise AppException("请稍后再试", "RATE_LIMITED", 400)
+        raise AppException("请稍后再试", 400)
 
     await redis_client.set(name=code_key, value=verify_code, ex=300)
     return verify_code
@@ -105,7 +105,7 @@ async def _consume_password_reset_code(
         except WatchError:
             continue
 
-    raise AppException("验证请求过于频繁，请稍后重试", "RATE_LIMITED", 429)
+    raise AppException("验证请求过于频繁，请稍后重试", 429)
 
 
 async def verify_password_reset_code(
@@ -114,7 +114,7 @@ async def verify_password_reset_code(
     repository = AuthRepository(db)
     user = await repository.get_user_by_email(request.email)
     if user is None:
-        raise AppException("验证码不正确或已失效", "INVALID_VERIFY_CODE", 400)
+        raise AppException("验证码不正确或已失效", 400)
 
     purpose = Purpose.PASSWORD_RESET.value
     code_key = verify_code_key("auth", purpose, request.email)
@@ -125,7 +125,7 @@ async def verify_password_reset_code(
         code_key, attempts_key, request.verify_code
     )
     if not verified:
-        raise AppException("验证码不正确或已失效", "INVALID_VERIFY_CODE", 400)
+        raise AppException("验证码不正确或已失效", 400)
 
     token = await repository.issue_password_reset_token(user.id)
     return PasswordResetVerification(reset_token=token)
@@ -138,9 +138,7 @@ async def reset_password(request: PasswordResetRequest, db: AsyncSession) -> Non
             request.email, request.reset_token
         )
         if user is None:
-            raise AppException(
-                "重置凭证无效或已失效，请重新验证邮箱", "INVALID_RESET_TOKEN", 400
-            )
+            raise AppException("重置凭证无效或已失效，请重新验证邮箱", 400)
 
         password_hash = await run_in_threadpool(hash_code, request.new_password)
         await repository.complete_password_reset(user, password_hash)
@@ -154,13 +152,13 @@ async def register_user(request: RegisterRequest, db: AsyncSession) -> RegisterR
     verify_code = await redis_client.get(verify_code_key("auth", "register", email))
 
     if await repository.get_user_by_email(request.email):
-        raise AppException("邮箱已被注册", "EMAIL_EXISTS", 400)
+        raise AppException("邮箱已被注册", 400)
 
     if await repository.get_user_by_username(request.username):
-        raise AppException("用户名已被占用", "USERNAME_EXISTS", 400)
+        raise AppException("用户名已被占用", 400)
 
     if request.verify_code != str(verify_code):
-        raise AppException("验证码不正确", "INVALID_VERIFY_CODE", 400)
+        raise AppException("验证码不正确", 400)
 
     await repository.create_user(
         email=email,
@@ -183,12 +181,12 @@ async def email_login_user(
     email = str(request.email)
     verify_code = await redis_client.get(verify_code_key("auth", "login", email))
     if request.verify_code != str(verify_code):
-        raise AppException("验证码不正确", "INVALID_VERIFY_CODE", 400)
+        raise AppException("验证码不正确", 400)
     await redis_client.delete(verify_code_key("auth", "login", email))
 
     user = await user_repository.get_user_by_email(email)
     if not user:
-        raise AppException("未注册的邮箱", "EMAIL_NOT_FOUND", 400)
+        raise AppException("未注册的邮箱", 400)
     token = await token_repository.create_token(user.id)
     return LoginResponse(
         token=token,
@@ -206,7 +204,7 @@ async def username_login_user(
     user = await user_repository.get_user_by_username(request.username)
 
     if not user or not verify_password(request.password, user.password_hash):
-        raise AppException("用户名或密码错误", "INVALID_PASSWORD", 400)
+        raise AppException("用户名或密码错误", 400)
 
     token = await token_repository.create_token(user.id)
 

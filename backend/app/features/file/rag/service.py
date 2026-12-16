@@ -64,11 +64,7 @@ async def upload(
         pages = await file_parse(file, file_type, max_size=MAX_FILE_SIZE)
         file_chunks = await run_in_threadpool(divide_content, file_id, pages)
         if not file_chunks:
-            raise AppException(
-                status_code=422,
-                message="文件没有可用于索引的文本",
-                code="NO_INDEXABLE_TEXT",
-            )
+            raise AppException("文件没有可用于索引的文本", 422)
 
         chunks = await repository.store_chunks(
             file_metadata,
@@ -127,9 +123,7 @@ async def content_embedding(text: str | list[str]) -> list[list[float]]:
         item.index != index or len(item.embedding) != VECTOR_DIMENSION
         for index, item in enumerate(items)
     ):
-        raise AppException(
-            message="向量服务返回的数据不完整", code="INVALID_EMBEDDING_DATA"
-        )
+        raise AppException("向量服务返回的数据不完整", 500)
     return [item.embedding for item in items]
 
 

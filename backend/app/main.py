@@ -20,13 +20,9 @@ def error_response(
     error: AppException, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
     return JSONResponse(
-        status_code=error.status_code,
+        status_code=error.code,
         headers=headers,
-        content={
-            "message": error.message,
-            "code": error.code,
-            "status_code": error.status_code,
-        },
+        content={"message": error.message, "code": error.code},
     )
 
 
@@ -46,9 +42,9 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppException)
     async def app_exception_handler(_request: Request, exception: AppException):
-        if exception.status_code >= 500:
+        if exception.code >= 500:
             logger.error("AppException: %s", exception.message, exc_info=True)
-            return error_response(AppException("服务器内部错误", "INTERNAL_ERROR", 500))
+            return error_response(AppException("服务器内部错误", exception.code))
         return error_response(exception)
 
     @app.exception_handler(HTTPException)
@@ -60,7 +56,7 @@ def create_app() -> FastAPI:
         else:
             message = "请求失败"
         return error_response(
-            AppException(message, "HTTP_ERROR", exception.status_code),
+            AppException(message, exception.status_code),
             headers=exception.headers,
         )
 
@@ -68,12 +64,12 @@ def create_app() -> FastAPI:
     async def validation_exception_handler(
         _request: Request, _exception: RequestValidationError
     ):
-        return error_response(AppException("请求参数不正确", "VALIDATION_ERROR", 422))
+        return error_response(AppException("请求参数不正确", 422))
 
     @app.exception_handler(Exception)
     async def unexpected_exception_handler(_request: Request, exception: Exception):
         logger.exception("Unhandled request error: %s", exception)
-        return error_response(AppException("服务器内部错误", "INTERNAL_ERROR", 500))
+        return error_response(AppException("服务器内部错误", 500))
 
     @app.get("/", tags=["Health"])
     async def health_check() -> dict[str, str]:

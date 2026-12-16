@@ -8,12 +8,12 @@ async def require_conversation_access(
 ) -> Conversation:
     """Return the conversation if the user exists and owns it."""
     if await repository.get_user_by_id(user_id) is None:
-        raise AppException("未找到用户", "NOT_FOUND", 404)
+        raise AppException("未找到用户", 404)
 
     conversation = await repository.get_conversation_by_id(conversation_id)
     if conversation is None:
-        raise AppException("未找到对话", "NOT_FOUND", 404)
+        raise AppException("未找到对话", 404)
     if conversation.user_id != user_id:
-        raise AppException("无权访问该对话", "UNAUTHORIZED", 403)
+        raise AppException("无权访问该对话", 403)
 
     return conversation
