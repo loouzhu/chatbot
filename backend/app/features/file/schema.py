@@ -1,4 +1,3 @@
-from datetime import datetime
 from enum import Enum
 
 from pydantic import BaseModel
@@ -14,9 +13,3 @@ class FileType(str, Enum):
 class ParsedPage(BaseModel):
     page: int | None = None
     content: str
-
-
-class FileResponse(BaseModel):
-    id: str
-    file_name: str
-    updated_at: datetime

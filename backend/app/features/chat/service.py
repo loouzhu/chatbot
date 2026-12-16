@@ -37,8 +37,9 @@ from app.features.chat.schema import (
     UpstreamStreamInterrupted,
 )
 from app.features.chat.utils import require_conversation_access
-from app.features.rag.repository import ChunkRepository
-from app.features.rag.service import QDrantService, can_access_file, content_embedding
+from app.features.file.qdrant import QDrantService
+from app.features.file.rag.repository import ChunkRepository
+from app.features.file.rag.service import can_access_file, content_embedding
 from app.integrations.llm.base import LLMClient, LLMException, LLMMessage
 from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (

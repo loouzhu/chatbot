@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.features.auth.router import auth_router
 from app.features.chat.router import chat_router
-from app.features.rag.router import rag_router
+from app.features.file.rag.router import rag_router
 
 logger = logging.getLogger(__name__)
 

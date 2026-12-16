@@ -7,10 +7,10 @@ from app.core.config import settings
 from app.db.base import Base
 
 # 必须导入所有包含 SQLAlchemy 模型的模块
-from app.features.attachment import model as attachment_model  # noqa: F401
 from app.features.auth import model as auth_model  # noqa: F401
 from app.features.chat import model as chat_model  # noqa: F401
-from app.features.rag import model as rag_model  # noqa: F401
+from app.features.file.attachment import model as attachment_model  # noqa: F401
+from app.features.file.rag import model as rag_model  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

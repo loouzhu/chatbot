@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
 from app.db.session import get_db
-from app.features.rag.model import Chunk, File
+from app.features.file.rag.model import Chunk, File
 
 
 class FileRepository:

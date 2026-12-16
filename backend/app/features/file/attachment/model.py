@@ -6,7 +6,7 @@ from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-from app.features.attachment.schema import FileParseStatus, FileUploadStatus
+from app.features.file.attachment.schema import FileParseStatus, FileUploadStatus
 
 
 class Attachment(Base):
@@ -21,7 +21,7 @@ class Attachment(Base):
     conversation_id: Mapped[str | None] = mapped_column(
         ForeignKey("conversation.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    original_file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     file_oss_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     parsed_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     parsed_content_oss_url: Mapped[str | None] = mapped_column(Text, nullable=True)

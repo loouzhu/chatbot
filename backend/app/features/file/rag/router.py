@@ -6,13 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.features.auth.dependence import get_current_user
 from app.features.auth.model import User
-from app.features.rag.schema import FileResponse
-from app.features.rag.service import (
-    OSSService,
-    QDrantService,
-    get_knowledge_base_files,
-    upload,
-)
+from app.features.file.oss import OSSService
+from app.features.file.qdrant import QDrantService
+from app.features.file.rag.schema import FileResponse
+from app.features.file.rag.service import get_knowledge_base_files, upload
 
 rag_router = APIRouter(prefix="/rag", tags=["Rag"])
 
