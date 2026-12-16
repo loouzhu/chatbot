@@ -157,7 +157,9 @@ class QDrantService:
         )
 
     # 检索向量
-    async def search_vectors(self, query_vector: list[float]) -> list[models.ScoredPoint]:
+    async def search_vectors(
+        self, query_vector: list[float]
+    ) -> list[models.ScoredPoint]:
         result = await self.qdrant_client.query_points(
             collection_name=COLLECTION_NAME,
             query=query_vector,

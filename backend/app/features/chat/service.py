@@ -53,7 +53,7 @@ from app.features.chat.generation_registry import generation_registry
 logger = logging.getLogger(__name__)
 summary_tasks: set[asyncio.Task[None]] = set()
 memory_tasks: set[asyncio.Task[None]] = set()
-# Cap the trigger so very large configured context windows still get summaries.
+# 设置触发上限，确保在配置了超大上下文窗口的情况下，依然能生成摘要。
 SUMMARY_TRIGGER_TOKENS = 8192
 SUMMARY_BATCH_TOKENS = 4096
 MEMORY_CONTEXT_TOKENS = 2048

@@ -70,5 +70,4 @@ class Chunk(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     embedding: Mapped[list[float] | None] = mapped_column(JSON(none_as_null=True))
-
     file: Mapped[File] = relationship(back_populates="chunks")
