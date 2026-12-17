@@ -1,5 +1,6 @@
 import { API_BASE_URL, readApiError, request } from "@shared/utils/request";
 import type {
+  ChatAttachment,
   SendMessageRequest,
   StartNewChatResponse,
   ChatHistoryItem,
@@ -8,6 +9,19 @@ import type {
 } from "../types";
 
 export const chatApi = {
+  async uploadAttachment(
+    conversationId: string,
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<ChatAttachment> {
+    const body = new FormData();
+    body.append("file", file);
+    return request(
+      `/conversation/${encodeURIComponent(conversationId)}/attachment`,
+      { method: "POST", auth: true, body, signal },
+    );
+  },
+
   // 发送流式消息
   async sendStreamMessage(
     request: SendMessageRequest,
@@ -25,7 +39,10 @@ export const chatApi = {
         method: "POST",
         credentials: "include",
         headers,
-        body: JSON.stringify({ content: request.content }),
+        body: JSON.stringify({
+          content: request.content,
+          attachment_ids: request.attachment_ids,
+        }),
         signal,
       },
     );

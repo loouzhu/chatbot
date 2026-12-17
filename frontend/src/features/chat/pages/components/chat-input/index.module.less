@@ -69,16 +69,50 @@
 }
 
 .attachButton {
-  color: #9a9b96;
+  color: #61635c;
   background: transparent;
-  cursor: not-allowed;
 }
 
-.inputHint {
+.attachments {
+  display: flex;
+  max-height: 110px;
+  margin: 0 0 8px;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.attachment {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 4px 2px 8px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  color: #292a27;
+  background: #f1f2ef;
+  font-size: 12px;
+}
+
+.attachmentName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputHint,
+.uploadStatus {
   min-width: 0;
   flex: 1 1 auto;
   color: #9a9b96;
   font-size: 11px;
+}
+
+.uploadStatus {
+  color: #61635c;
 }
 
 .sendButton {

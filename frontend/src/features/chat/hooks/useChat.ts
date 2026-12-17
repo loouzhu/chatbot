@@ -10,7 +10,6 @@ import { chatApi } from "../api/chatApi";
 import { useMessageApi } from "@/app/context";
 import { getErrorMessage } from "@/features/shared/utils/request";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 // 管理侧边栏开关state
 export const useSidebar = () => {
@@ -248,14 +247,12 @@ export const useChatStream = () => {
 // 开始新对话
 export const useStartNewChat = () => {
   const messageApi = useMessageApi();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => chatApi.startNewChat(),
     onSuccess: (data: StartNewChatResponse) => {
       queryClient.setQueryData<Conversation>(["chatHistory", data.id], data);
       void queryClient.invalidateQueries({ queryKey: ["chatHistory"], exact: true });
-      navigate(`/chat/${data.id}`);
     },
     onError: (error: Error) => {
       messageApi.error(getErrorMessage(error));

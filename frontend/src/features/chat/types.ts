@@ -70,9 +70,23 @@ export interface Conversation {
   messages: ChatMessage[];
 }
 
+export interface ChatAttachment {
+  id: string;
+  file_name: string;
+  upload_status: "pending" | "uploading" | "completed" | "failed";
+  parse_status: "pending" | "parsing" | "completed" | "failed";
+}
+
+export interface DraftChatAttachment {
+  key: number;
+  file: File;
+  uploadedId?: string;
+}
+
 export interface SendMessageRequest {
   conversation_id: string;
   content: string;
+  attachment_ids?: string[];
 }
 
 export interface StartNewChatResponse {
