@@ -13,11 +13,11 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.db.session import SessionLocal
 from app.features.file.file import file_parse, get_file_type
+from app.features.file.knowledge_base.model import File
+from app.features.file.knowledge_base.qdrant import VECTOR_DIMENSION, QDrantService
+from app.features.file.knowledge_base.repository import KnowledgeBaseFileRepository
+from app.features.file.knowledge_base.schema import FileResponse
 from app.features.file.oss import OSSService
-from app.features.file.qdrant import VECTOR_DIMENSION, QDrantService
-from app.features.file.rag.model import File
-from app.features.file.rag.repository import FileRepository
-from app.features.file.rag.schema import FileResponse
 from app.features.file.schema import ParsedPage
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -47,7 +47,7 @@ async def upload(
     oss_service: OSSService,
     qdrant_service: QDrantService,
 ) -> FileResponse:
-    repository = FileRepository(db)
+    repository = KnowledgeBaseFileRepository(db)
     origin_name = file.filename if file.filename is not None else "file"
     file_type = await get_file_type(file, max_size=MAX_FILE_SIZE)
     object_name = f"knowledge-base/{origin_name}-{uuid4()}.{file_type.value}"
@@ -100,14 +100,14 @@ async def upload(
 async def get_knowledge_base_files(
     user_id: str, db: AsyncSession
 ) -> list[FileResponse]:
-    repository = FileRepository(db)
+    repository = KnowledgeBaseFileRepository(db)
     files = await repository.get_all_files(user_id=user_id)
     return [to_file_response(file) for file in files]
 
 
-async def can_access_file(file_id: str, user_id: str) -> bool:
+async def can_access_knowledge_base_file(file_id: str, user_id: str) -> bool:
     async with SessionLocal() as db:
-        return await FileRepository(db).exists_for_user(file_id, user_id)
+        return await KnowledgeBaseFileRepository(db).exists_for_user(file_id, user_id)
 
 
 # 内容 embedding(兼容处理单句和多句列表)

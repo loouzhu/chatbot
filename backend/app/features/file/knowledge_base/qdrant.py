@@ -2,7 +2,7 @@ from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import UnexpectedResponse
 
 from app.core.config import settings
-from app.features.file.rag.model import Chunk
+from app.features.file.knowledge_base.model import Chunk
 
 COLLECTION_NAME = "knowledge_chunks"
 VECTOR_DIMENSION = 1024

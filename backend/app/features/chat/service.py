@@ -37,9 +37,12 @@ from app.features.chat.schema import (
     UpstreamStreamInterrupted,
 )
 from app.features.chat.utils import require_conversation_access
-from app.features.file.qdrant import QDrantService
-from app.features.file.rag.repository import ChunkRepository
-from app.features.file.rag.service import can_access_file, content_embedding
+from app.features.file.knowledge_base.qdrant import QDrantService
+from app.features.file.knowledge_base.repository import KnowledgeBaseChunkRepository
+from app.features.file.knowledge_base.service import (
+    can_access_knowledge_base_file,
+    content_embedding,
+)
 from app.integrations.llm.base import LLMClient, LLMException, LLMMessage
 from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (
@@ -58,6 +61,7 @@ memory_tasks: set[asyncio.Task[None]] = set()
 SUMMARY_TRIGGER_TOKENS = 8192
 SUMMARY_BATCH_TOKENS = 4096
 MEMORY_CONTEXT_TOKENS = 2048
+KNOWLEDGE_INFO_TOKENS = 2048
 
 
 class ChatService:
@@ -192,12 +196,20 @@ class ChatService:
         memory_message, memory_tokens = await self._prepare_long_term_memory(
             user_id, memory_budget
         )
+        knowledge_budget = min(
+            KNOWLEDGE_INFO_TOKENS,
+            token_limit - summary_tokens - memory_tokens - user_tokens,
+        )
+        knowledge_messages, knowledge_tokens = await self._prepare_knowledge_info(
+            user_id, new_user_content, knowledge_budget
+        )
         system_messages = [
             message
             for message in (summary_message, memory_message)
             if message is not None
         ]
-        system_tokens = summary_tokens + memory_tokens
+        system_messages.extend(knowledge_messages)
+        system_tokens = summary_tokens + memory_tokens + knowledge_tokens
         context_info = valid_context_with_window(
             messages=list(reversed(history)),
             contextWindow=token_limit - system_tokens,
@@ -288,10 +300,10 @@ class ChatService:
         return memory_message, memory_tokens
 
     # 准备知识库信息
-    async def _prepare_knowledge(
-        self, user_id: str, query: str
+    async def _prepare_knowledge_info(
+        self, user_id: str, query: str, knowledge_budget: int
     ) -> tuple[list[LLMMessage], int]:
-        if not query.strip():
+        if knowledge_budget <= 0 or not query.strip():
             return [], 0
 
         (query_vector,) = await content_embedding(query)
@@ -301,7 +313,7 @@ class ChatService:
         finally:
             await qdrant_service.close()
 
-        chunk_repository = ChunkRepository(self.repository.db)
+        chunk_repository = KnowledgeBaseChunkRepository(self.repository.db)
         knowledge_base_messages = []
         knowledge_base_tokens = 0
         for point in points:
@@ -313,7 +325,7 @@ class ChatService:
             file_id = payload.get("file_id")
             if not isinstance(chunk_id, str) or not isinstance(file_id, str):
                 continue
-            if not await can_access_file(file_id, user_id):
+            if not await can_access_knowledge_base_file(file_id, user_id):
                 continue
             try:
                 chunk = await chunk_repository.find_chunk(chunk_id, file_id=file_id)
@@ -321,13 +333,16 @@ class ChatService:
                 if exc.code != 404:
                     raise
                 continue
+            chunk_tokens = get_input_token(chunk.content)
+            if knowledge_base_tokens + chunk_tokens > knowledge_budget:
+                continue
             knowledge_base_messages.append(
                 LLMMessage(
                     content=chunk.content,
                     role=MessageRole.SYSTEM,
                 )
             )
-            knowledge_base_tokens += get_input_token(chunk.content)
+            knowledge_base_tokens += chunk_tokens
         return knowledge_base_messages, knowledge_base_tokens
 
     async def start_new_chat(self, user_id: str) -> ConversationResponse:

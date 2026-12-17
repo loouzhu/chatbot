@@ -38,7 +38,7 @@ backend/
 │   │   ├── chat/                   对话、消息流、取消、摘要与记忆
 │   │   ├── file/                   文件相关功能
 │   │   │   ├── attachment/         对话附件模型与状态
-│   │   │   └── rag/                知识库文档、分块、上传与处理
+│   │   │   └── knowledge_base/     知识库文档、分块、上传与处理
 │   │   └── shared/                 预留的跨业务模块
 │   └── integrations/
 │       ├── email/                  邮件客户端及模板
@@ -106,7 +106,7 @@ backend/
 
 - 密码重置已接通验证码校验与重置令牌签发，写入新密码的服务仍是占位，完成接口返回 501。聊天侧栏的退出按钮目前只跳转登录页，注销 API 和 Hook 已存在。删除对话已有后端路由，当前聊天页面没有删除入口。见 [认证路由](backend/app/features/auth/router.py)、[认证服务](backend/app/features/auth/service.py) 和 [聊天侧栏](frontend/src/features/chat/pages/components/side-bar/index.tsx)。
 - 对话摘要已接入生成完成后的后台任务，生成时会读取已有长期记忆。自动提取和写入长期记忆的入口尚未接入正常聊天流程。见 [聊天服务](backend/app/features/chat/service.py)。
-- RAG 已有文档和分块表及迁移，上传、解析、embedding 仍为占位，RAG 路由尚未注册到 FastAPI。LangChain、LangGraph、Agent 工具链、地图和天气属于 README 规划。见 [RAG 服务](backend/app/features/file/rag/service.py)、[后端入口](backend/app/main.py) 和 [README.md](README.md)。
+- 知识库已有文档和分块表及迁移，已接入上传、解析、embedding 和检索。FastAPI 注册了 `/rag` 路由。LangChain、LangGraph、Agent 工具链、地图和天气属于 README 规划。见 [知识库服务](backend/app/features/file/knowledge_base/service.py)、[后端入口](backend/app/main.py) 和 [README.md](README.md)。
 - 聊天生成任务保存在进程内注册表，当前停止流程依赖请求命中持有任务的同一进程，按单 worker 验证。断流恢复、重复停止、异常终态与模型客户端超时等已知问题见 [README 缺陷记录](README.md#缺陷)。
 
 

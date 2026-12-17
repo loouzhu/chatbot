@@ -6,10 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
 from app.db.session import get_db
-from app.features.file.rag.model import Chunk, File
+from app.features.file.knowledge_base.model import Chunk, File
 
 
-class FileRepository:
+class KnowledgeBaseFileRepository:
     def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
 
@@ -88,7 +88,7 @@ class FileRepository:
         await self.db.commit()
 
 
-class ChunkRepository:
+class KnowledgeBaseChunkRepository:
     def __init__(self, db: AsyncSession = Depends(get_db)):
         self.db = db
 

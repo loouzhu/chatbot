@@ -6,12 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.features.auth.dependence import get_current_user
 from app.features.auth.model import User
+from app.features.file.knowledge_base.qdrant import QDrantService
+from app.features.file.knowledge_base.schema import FileResponse
+from app.features.file.knowledge_base.service import get_knowledge_base_files, upload
 from app.features.file.oss import OSSService
-from app.features.file.qdrant import QDrantService
-from app.features.file.rag.schema import FileResponse
-from app.features.file.rag.service import get_knowledge_base_files, upload
 
-rag_router = APIRouter(prefix="/rag", tags=["Rag"])
+knowledge_base_router = APIRouter(prefix="/rag", tags=["Rag"])
 
 
 async def get_qdrant_service() -> AsyncIterator[QDrantService]:
@@ -23,7 +23,7 @@ async def get_qdrant_service() -> AsyncIterator[QDrantService]:
 
 
 # 上传文件
-@rag_router.post(
+@knowledge_base_router.post(
     "/upload",
     response_model=FileResponse,
     status_code=status.HTTP_201_CREATED,
@@ -44,7 +44,7 @@ async def upload_file(
     )
 
 
-@rag_router.get("/all-files", response_model=list[FileResponse])
+@knowledge_base_router.get("/all-files", response_model=list[FileResponse])
 async def get_all_files(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

@@ -10,7 +10,7 @@ from app.db.base import Base
 from app.features.auth import model as auth_model  # noqa: F401
 from app.features.chat import model as chat_model  # noqa: F401
 from app.features.file.attachment import model as attachment_model  # noqa: F401
-from app.features.file.rag import model as rag_model  # noqa: F401
+from app.features.file.knowledge_base import model as knowledge_base_model  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
