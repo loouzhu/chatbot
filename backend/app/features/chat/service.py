@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -37,6 +37,8 @@ from app.features.chat.schema import (
     UpstreamStreamInterrupted,
 )
 from app.features.chat.utils import require_conversation_access
+from app.features.file.attachment.repository import AttachmentRepository
+from app.features.file.attachment.schema import FileParseStatus, FileUploadStatus
 from app.features.file.knowledge_base.qdrant import QDrantService
 from app.features.file.knowledge_base.repository import KnowledgeBaseChunkRepository
 from app.features.file.knowledge_base.service import (
@@ -74,11 +76,14 @@ class ChatService:
         new_user_content: str,
         conversation_id: str,
         user_id: str,
+        *,
+        attachment_ids: Sequence[str] = (),
     ) -> AsyncIterator[StreamResponse]:
         context_info = await self._prepare_messages(
             new_user_content=new_user_content,
             conversation_id=conversation_id,
             user_id=user_id,
+            attachment_ids=attachment_ids,
         )
         return self._generate_message_events(
             context_info.messages, new_user_content, conversation_id, user_id
@@ -173,6 +178,8 @@ class ChatService:
         new_user_content: str,
         conversation_id: str,
         user_id: str,
+        *,
+        attachment_ids: Sequence[str] = (),
     ) -> ContextInfo:
         conversation = await require_conversation_access(
             user_id, conversation_id, self.repository
@@ -185,20 +192,34 @@ class ChatService:
             raise LLMException(
                 "输入长度超过上下文限制", model_name=self.client.model, code=422
             )
+        current_content = new_user_content
+        if attachment_ids:
+            attachment_ids = tuple(dict.fromkeys(attachment_ids))
+            current_content, user_tokens = await self._prepare_attachment_content(
+                new_user_content,
+                attachment_ids,
+                conversation_id=conversation_id,
+                user_id=user_id,
+            )
         history, summary_message, summary_tokens = await self._prepare_history_messages(
-            conversation, new_user_content, token_limit, user_tokens
+            conversation,
+            new_user_content,
+            token_limit,
+            user_tokens,
+            attachment_ids=attachment_ids,
+            user_id=user_id,
         )
         memory_budget = min(
             MEMORY_CONTEXT_TOKENS,
             token_limit // 4,
-            token_limit - summary_tokens - user_tokens,
+            max(0, token_limit - summary_tokens - user_tokens),
         )
         memory_message, memory_tokens = await self._prepare_long_term_memory(
             user_id, memory_budget
         )
         knowledge_budget = min(
             KNOWLEDGE_INFO_TOKENS,
-            token_limit - summary_tokens - memory_tokens - user_tokens,
+            max(0, token_limit - summary_tokens - memory_tokens - user_tokens),
         )
         knowledge_messages, knowledge_tokens = await self._prepare_knowledge_info(
             user_id, new_user_content, knowledge_budget
@@ -212,12 +233,51 @@ class ChatService:
         system_tokens = summary_tokens + memory_tokens + knowledge_tokens
         context_info = valid_context_with_window(
             messages=list(reversed(history)),
-            contextWindow=token_limit - system_tokens,
+            contextWindow=max(0, token_limit - system_tokens - user_tokens),
         )
         context_info.messages[0:0] = system_messages
-        context_info.used_token += system_tokens
+        context_info.messages.append(
+            LLMMessage(role=MessageRole.USER, content=current_content)
+        )
+        context_info.used_token += system_tokens + user_tokens
         context_info.rest_token = token_limit - context_info.used_token
         return context_info
+
+    async def _prepare_attachment_content(
+        self,
+        content: str,
+        attachment_ids: Sequence[str],
+        *,
+        conversation_id: str,
+        user_id: str,
+    ) -> tuple[str, int]:
+        attachments = await AttachmentRepository(self.repository.db).get_by_ids(
+            attachment_ids, user_id=user_id, conversation_id=conversation_id
+        )
+        by_id = {attachment.id: attachment for attachment in attachments}
+        documents = []
+        for attachment_id in attachment_ids:
+            attachment = by_id.get(attachment_id)
+            if attachment is None:
+                raise AppException("未找到会话附件", 404)
+            if (
+                attachment.message_id is not None
+                or attachment.upload_status != FileUploadStatus.COMPLETED
+                or attachment.parse_status != FileParseStatus.COMPLETED
+                or not attachment.parsed_content
+            ):
+                raise AppException("附件已绑定或尚不可用", 409)
+            documents.append(
+                {
+                    "file_name": attachment.file_name,
+                    "content": attachment.parsed_content,
+                }
+            )
+        message_content = (
+            f"{content}\n\n随消息上传的附件内容（供参考）：\n"
+            + json.dumps(documents, ensure_ascii=False)
+        )
+        return message_content, get_input_token(message_content)
 
     # 准备当前对话历史message
     async def _prepare_history_messages(
@@ -226,6 +286,9 @@ class ChatService:
         new_user_content: str,
         token_limit: int,
         user_tokens: int,
+        *,
+        attachment_ids: Sequence[str] = (),
+        user_id: str | None = None,
     ) -> tuple[list[Message], LLMMessage | None, int]:
         """保存用户输入，并用恰当的摘要替换所涵盖的历史记录。"""
         conversation_id = conversation.id
@@ -236,14 +299,23 @@ class ChatService:
             role=MessageRole.USER,
         )
         history = await self.repository.get_history_messages(conversation_id)
+        if attachment_ids:
+            await self.repository.add_message(
+                new_db_user_message, attachment_ids=attachment_ids, user_id=user_id
+            )
+        else:
+            await self.repository.add_message(new_db_user_message)
         if not history:
             await self.repository.set_title(
                 conversation_id=conversation_id,
                 title=new_user_content[:20],
                 only_if_default=True,
             )
-        await self.repository.add_message(new_db_user_message)
-        history = await self.repository.get_history_messages(conversation_id)
+        history = [
+            message
+            for message in await self.repository.get_history_messages(conversation_id)
+            if message.id != new_db_user_message.id
+        ]
         if conversation.summary and conversation.summarized_through_message_id:
             covered_index = next(
                 (

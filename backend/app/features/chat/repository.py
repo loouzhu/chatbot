@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Literal, Optional
 from uuid import uuid4
 
@@ -15,6 +16,7 @@ from app.features.chat.constant import (
 )
 from app.features.chat.model import Conversation, Memory, Message
 from app.features.chat.schema import HistoryConversationResponse
+from app.features.file.attachment.repository import AttachmentRepository
 
 
 class ChatRepository:
@@ -26,9 +28,29 @@ class ChatRepository:
         return result.scalar_one_or_none()
 
     # 添加一条Message
-    async def add_message(self, message: Message):
-        self.db.add(message)
-        await self.db.commit()
+    async def add_message(
+        self,
+        message: Message,
+        *,
+        attachment_ids: Sequence[str] = (),
+        user_id: str | None = None,
+    ):
+        try:
+            self.db.add(message)
+            if attachment_ids:
+                if user_id is None:
+                    raise ValueError("绑定附件时必须提供用户标识")
+                await self.db.flush()
+                await AttachmentRepository(self.db).bind_to_message(
+                    attachment_ids,
+                    user_id=user_id,
+                    conversation_id=message.conversation_id,
+                    message_id=message.id,
+                )
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
         await self.db.refresh(message)
         return message
 

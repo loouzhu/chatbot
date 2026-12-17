@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.features.auth.router import auth_router
 from app.features.chat.router import chat_router
+from app.features.file.attachment.router import attachment_router
 from app.features.file.knowledge_base.router import knowledge_base_router
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(chat_router)
+    app.include_router(attachment_router)
     app.include_router(auth_router)
     app.include_router(knowledge_base_router)
     return app

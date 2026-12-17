@@ -41,7 +41,12 @@ async def request_message(
 ):
     await send_message_limit(user.id)
 
-    events = await service.stream_message(request.content, conversation_id, user.id)
+    events = await service.stream_message(
+        request.content,
+        conversation_id,
+        user.id,
+        attachment_ids=request.attachment_ids,
+    )
 
     async def event_generator():
         async for event in events:

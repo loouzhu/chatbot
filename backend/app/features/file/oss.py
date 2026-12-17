@@ -39,3 +39,10 @@ class OSSService:
             expires=3600,
             slash_safe=True,
         )
+
+    ## 删除oss上的文件
+    async def delete_origin_file(self, object_key: str):
+        try:
+            await run_in_threadpool(self.bucket.delete_object, object_key)
+        except (oss2.exceptions.OssError, OSError, ValueError) as exc:
+            raise AppException("删除原始文件失败", 500) from exc

@@ -15,6 +15,7 @@ from app.integrations.llm.base import LLMMessage
 # 输入消息模型
 class MessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=1000)
+    attachment_ids: list[str] = Field(default_factory=list)
 
     @field_validator("content")
     @classmethod

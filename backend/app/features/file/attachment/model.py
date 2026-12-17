@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, text
-from sqlalchemy.dialects.mysql import DATETIME
+from sqlalchemy.dialects.mysql import DATETIME, LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -21,9 +21,16 @@ class Attachment(Base):
     conversation_id: Mapped[str | None] = mapped_column(
         ForeignKey("conversation.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    message_id: Mapped[str | None] = mapped_column(
+        ForeignKey("message.id", name="fk_attachment_message", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     file_oss_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    parsed_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parsed_content: Mapped[str | None] = mapped_column(
+        Text().with_variant(LONGTEXT(), "mysql"), nullable=True
+    )
     parsed_content_oss_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     upload_status: Mapped[FileUploadStatus] = mapped_column(
         Enum(
