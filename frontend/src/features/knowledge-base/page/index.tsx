@@ -1,6 +1,13 @@
-import { CopyOutlined, FileOutlined, PlusOutlined } from "@ant-design/icons";
-import { Alert, Button, Empty, Spin } from "antd";
-import { useRef, type ChangeEvent } from "react";
+import {
+  FileOutlined,
+  FilePdfOutlined,
+  FileTextOutlined,
+  FileWordOutlined,
+  PlusOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
+import { Alert, Button, Empty, Input, Spin } from "antd";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useMessageApi } from "@/app/context";
 import { getErrorMessage } from "@shared/utils/request";
 import { useGetAllFiles, useUploadFile } from "../hook/useKnowledgeBase";
@@ -10,6 +17,12 @@ import styles from "./index.module.less";
 const uploadedFileNamePattern =
   /^knowledge-base\/(.+)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:pdf|docx?|txt)$/i;
 
+const fileIcons = new Map([
+  ["pdf", FilePdfOutlined],
+  ["doc", FileWordOutlined],
+  ["txt", FileTextOutlined],
+]);
+
 const updatedAtFormat = new Intl.DateTimeFormat("zh-CN", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -18,6 +31,7 @@ const updatedAtFormat = new Intl.DateTimeFormat("zh-CN", {
 
 export function KnowledgeBasePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
   const messageApi = useMessageApi();
   const {
     data: files,
@@ -27,6 +41,13 @@ export function KnowledgeBasePage() {
     refetch,
   } = useGetAllFiles();
   const { mutate: uploadFile, isPending: isUploading } = useUploadFile();
+  const searchTerm = search.trim().toLowerCase();
+  const visibleFiles = files
+    ?.map((file) => ({
+      file,
+      name: file.file_name.replace(uploadedFileNamePattern, "$1"),
+    }))
+    .filter(({ name }) => name.toLowerCase().includes(searchTerm));
 
   const handleFileClick: (file: KnowledgeBaseFile) => void = (
     file: KnowledgeBaseFile,
@@ -52,16 +73,25 @@ export function KnowledgeBasePage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <CopyOutlined aria-hidden="true" />
-        <h1>知识库</h1>
-        <Button
-          className={styles.uploadButton}
-          icon={<PlusOutlined />}
-          loading={isUploading}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          上传文件
-        </Button>
+        <h1>全部知识库</h1>
+        <div className={styles.headerActions}>
+          <Input
+            className={styles.search}
+            aria-label="搜索知识库文件"
+            placeholder="搜索知识库"
+            prefix={<SearchOutlined aria-hidden="true" />}
+            allowClear
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <Button
+            icon={<PlusOutlined />}
+            loading={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            上传文件
+          </Button>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
@@ -94,33 +124,42 @@ export function KnowledgeBasePage() {
             <Spin size="small" /> 正在加载文件
           </div>
         )}
-        {!error && files?.length === 0 && (
+        {!error && visibleFiles?.length === 0 && (
           <div className={styles.status}>
-            <Empty description="知识库中没有内容" />
+            <Empty
+              description={
+                files?.length ? "没有匹配的文件" : "知识库中没有内容"
+              }
+            />
           </div>
         )}
-        {files && files.length > 0 && (
+        {visibleFiles && visibleFiles.length > 0 && (
           <ul className={styles.fileList} aria-label="知识库文件" role="list">
-            {files.map((file) => (
-              <li key={file.id}>
-                <button
-                  type="button"
-                  className={styles.fileRow}
-                  onClick={() => handleFileClick(file)}
-                >
-                  <FileOutlined
-                    className={styles.fileIcon}
-                    aria-hidden="true"
-                  />
-                  <span className={styles.fileName}>
-                    {file.file_name.replace(uploadedFileNamePattern, "$1")}
-                  </span>
-                  <time className={styles.updatedAt} dateTime={file.updated_at}>
-                    {updatedAtFormat.format(new Date(file.updated_at))}
-                  </time>
-                </button>
-              </li>
-            ))}
+            {visibleFiles.map(({ file, name }) => {
+              const extension = file.file_name
+                .match(/\.([^.]+)$/)?.[1]
+                .toLowerCase();
+              const fileType = extension === "docx" ? "doc" : extension;
+              const FileIcon = fileIcons.get(fileType ?? "") ?? FileOutlined;
+
+              return (
+                <li key={file.id}>
+                  <button
+                    type="button"
+                    className={styles.fileCard}
+                    data-file-type={fileType}
+                    title={name}
+                    onClick={() => handleFileClick(file)}
+                  >
+                    <span className={styles.fileName}>{name}</span>
+                    <time className={styles.updatedAt} dateTime={file.updated_at}>
+                      {updatedAtFormat.format(new Date(file.updated_at))}
+                    </time>
+                    <FileIcon className={styles.fileIcon} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

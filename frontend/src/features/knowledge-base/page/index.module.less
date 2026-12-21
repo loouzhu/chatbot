@@ -7,33 +7,37 @@
 
 .header {
   display: flex;
-  min-height: 58px;
-  padding: 0 20px;
-  flex: 0 0 58px;
+  min-height: 48px;
+  padding: 8px 12px;
   align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid #ededeb;
+  justify-content: space-between;
+  gap: 12px;
   color: #242522;
-}
-
-.header > :global(.anticon) {
-  color: #0b7a68;
 }
 
 .header h1 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  flex: 0 0 auto;
+  font-size: 16px;
+  font-weight: 600;
 }
 
-.uploadButton {
-  margin-inline-start: auto;
+.headerActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.search {
+  width: 204px;
+  min-width: 0;
 }
 
 .content {
   display: flex;
   min-height: 0;
-  padding: 24px;
+  padding: 12px;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 12px;
@@ -50,69 +54,107 @@
 }
 
 .fileList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 140px));
+  gap: 24px;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   list-style: none;
-  border: 1px solid #ededeb;
-  border-radius: 8px;
 }
 
-.fileList > li + li {
-  border-top: 1px solid #ededeb;
-}
-
-.fileRow {
-  display: grid;
+.fileCard {
+  --file-tint: #eef1f4;
+  --file-icon-color: #718096;
+  position: relative;
+  display: flex;
   width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 4px;
-  padding: 12px;
-  border: 0;
-  background: transparent;
-  color: inherit;
+  height: 196px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  overflow: hidden;
+  padding: 24px 14px 12px;
+  border: 1px solid #161f2b0a;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #fff 12%, var(--file-tint) 83%);
+  box-shadow: 0 2px 4px #161f2b26;
+  color: #202123;
   text-align: start;
   cursor: pointer;
 }
 
-.fileRow:hover {
-  background: #f5f7f6;
+.fileCard[data-file-type="pdf"] {
+  --file-tint: #ffe4df;
+  --file-icon-color: #c83d33;
 }
 
-.fileRow:focus-visible {
+.fileCard[data-file-type="doc"] {
+  --file-tint: #dcecff;
+  --file-icon-color: #2964b5;
+}
+
+.fileCard[data-file-type="txt"] {
+  --file-tint: #dff2ec;
+  --file-icon-color: #237961;
+}
+
+.fileCard:hover {
+  border-color: var(--file-icon-color);
+}
+
+.fileCard:focus-visible {
   outline: 2px solid #0b7a68;
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .fileIcon {
-  color: #0b7a68;
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  color: var(--file-icon-color);
+  font-size: 96px;
+  transform: rotate(-10deg);
 }
 
 .fileName {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .updatedAt {
-  color: #62635f;
-  font-size: 13px;
+  color: #545b65;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 @media (max-width: 760px) {
   .header {
-    padding: 0 12px;
+    flex-wrap: wrap;
   }
 
-  .content {
-    padding: 12px;
+  .headerActions {
+    margin-inline-start: auto;
   }
 
-  .fileRow {
-    grid-template-columns: auto minmax(0, 1fr);
+  .fileList {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 132px));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 460px) {
+  .headerActions {
+    width: 100%;
   }
 
-  .updatedAt {
-    grid-column: 2;
+  .search {
+    flex: 1 1 auto;
   }
 }
