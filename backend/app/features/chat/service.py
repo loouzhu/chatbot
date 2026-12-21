@@ -3,7 +3,6 @@ import json
 import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
-from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from app.core.exceptions import AppException
@@ -14,6 +13,7 @@ from app.features.chat.constant import (
     MessageStatus,
 )
 from app.features.chat.context import valid_context, valid_context_with_window
+from app.features.chat.generation_registry import generation_registry
 from app.features.chat.llm_events import (
     Completed,
     Delta,
@@ -29,6 +29,7 @@ from app.features.chat.message_lifecycle import (
     to_message_response,
 )
 from app.features.chat.model import Conversation, Message
+from app.features.chat.repository import ChatRepository
 from app.features.chat.schema import (
     ContextInfo,
     ConversationResponse,
@@ -50,11 +51,6 @@ from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (
     get_input_token,
 )
-
-if TYPE_CHECKING:
-    from app.features.chat.repository import ChatRepository
-
-from app.features.chat.generation_registry import generation_registry
 
 logger = logging.getLogger(__name__)
 summary_tasks: set[asyncio.Task[None]] = set()
