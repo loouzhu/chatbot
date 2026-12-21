@@ -60,8 +60,8 @@ def get_settings() -> Settings:
         ALIYUN_CLOUD_EMBEDDING_BASE_URL=os.getenv(
             "ALIYUN_CLOUD_EMBEDDING_BASE_URL", ""
         ).strip(),
-        QDRANT_CLUSTER_ENDPOINT=os.getenv("QDANT_CLUSTER_ENDPOINT", "").strip(),
-        QDRANT_API_KEY=os.getenv("QDANT_API_KEY", "").strip(),
+        QDRANT_CLUSTER_ENDPOINT=os.getenv("QDRANT_CLUSTER_ENDPOINT", "").strip(),
+        QDRANT_API_KEY=os.getenv("QDRANT_API_KEY", "").strip(),
         REDIS_HOST=os.getenv("REDIS_HOST", "localhost").strip(),
         REDIS_PORT=int(os.getenv("REDIS_PORT", "6379")),
         # REDIS_PASSWORD=os.getenv("REDIS_PASSWORD", "").strip(),

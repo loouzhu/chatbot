@@ -129,7 +129,10 @@ export function ChatPanel({ view = "chat" }: ChatPanelProps) {
               attachment.file,
               submission.signal,
             );
-            draftAttachments[index] = { ...attachment, uploadedId: uploaded.id };
+            draftAttachments[index] = {
+              ...attachment,
+              uploadedId: uploaded.id,
+            };
             attachmentIds.push(uploaded.id);
           }
         } catch (error) {
@@ -160,20 +163,16 @@ export function ChatPanel({ view = "chat" }: ChatPanelProps) {
     } catch {
       // 创建会话和流式发送的错误由各自的 mutation 展示。
     } finally {
-      if (activeSubmission.current === submission) activeSubmission.current = null;
+      if (activeSubmission.current === submission)
+        activeSubmission.current = null;
     }
   };
 
   const handleStartNewChat = async () => {
     if (isPending || isCreatingConversation || activeSubmission.current) return;
-    try {
-      const newConversation = await startNewChat();
-      setInput("");
-      setAttachmentDraft(null);
-      navigate(`/chat/${newConversation.id}`);
-    } catch {
-      // 创建失败时保留当前草稿。
-    }
+    setInput("");
+    setAttachmentDraft(null);
+    navigate("/chat", { replace: true, flushSync: true });
   };
 
   return (
@@ -182,7 +181,9 @@ export function ChatPanel({ view = "chat" }: ChatPanelProps) {
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
         onStartNewChat={handleStartNewChat}
-        isCreatingConversation={isCreatingConversation || isPending || isUploading}
+        isCreatingConversation={
+          isCreatingConversation || isPending || isUploading
+        }
         history={history}
         isHistoryLoading={isHistoryLoading}
         generatingConversationId={activeConversationId}
