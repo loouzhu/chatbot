@@ -4,6 +4,7 @@ import { useRef, type ChangeEvent } from "react";
 import { useMessageApi } from "@/app/context";
 import { getErrorMessage } from "@shared/utils/request";
 import { useGetAllFiles, useUploadFile } from "../hook/useKnowledgeBase";
+import type { KnowledgeBaseFile } from "../type";
 import styles from "./index.module.less";
 
 const uploadedFileNamePattern =
@@ -26,6 +27,16 @@ export function KnowledgeBasePage() {
     refetch,
   } = useGetAllFiles();
   const { mutate: uploadFile, isPending: isUploading } = useUploadFile();
+
+  const handleFileClick: (file: KnowledgeBaseFile) => void = (
+    file: KnowledgeBaseFile,
+  ) => {
+    if (file.file_url) {
+      window.open(file.file_url, "_blank");
+      return;
+    }
+    messageApi.error("文件链接不存在");
+  };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -91,14 +102,23 @@ export function KnowledgeBasePage() {
         {files && files.length > 0 && (
           <ul className={styles.fileList} aria-label="知识库文件" role="list">
             {files.map((file) => (
-              <li key={file.id} className={styles.fileRow}>
-                <FileOutlined className={styles.fileIcon} aria-hidden="true" />
-                <span className={styles.fileName}>
-                  {file.file_name.replace(uploadedFileNamePattern, "$1")}
-                </span>
-                <time className={styles.updatedAt} dateTime={file.updated_at}>
-                  {updatedAtFormat.format(new Date(file.updated_at))}
-                </time>
+              <li key={file.id}>
+                <button
+                  type="button"
+                  className={styles.fileRow}
+                  onClick={() => handleFileClick(file)}
+                >
+                  <FileOutlined
+                    className={styles.fileIcon}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.fileName}>
+                    {file.file_name.replace(uploadedFileNamePattern, "$1")}
+                  </span>
+                  <time className={styles.updatedAt} dateTime={file.updated_at}>
+                    {updatedAtFormat.format(new Date(file.updated_at))}
+                  </time>
+                </button>
               </li>
             ))}
           </ul>

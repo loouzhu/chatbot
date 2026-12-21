@@ -93,7 +93,7 @@ async def upload(
                 logger.exception("清理文件 %s 的 Qdrant 向量时出错", file_id)
         raise
 
-    return to_file_response(file_metadata)
+    return to_file_response(file_metadata, file_url=file_url)
 
 
 # 获取知识库文件
@@ -102,7 +102,16 @@ async def get_knowledge_base_files(
 ) -> list[FileResponse]:
     repository = KnowledgeBaseFileRepository(db)
     files = await repository.get_all_files(user_id=user_id)
-    return [to_file_response(file) for file in files]
+    if not files:
+        return []
+
+    oss_service = OSSService()
+    return [
+        to_file_response(
+            file, file_url=await oss_service.get_file_url(object_key=file.file_name)
+        )
+        for file in files
+    ]
 
 
 async def can_access_knowledge_base_file(file_id: str, user_id: str) -> bool:
@@ -143,9 +152,10 @@ def divide_content(file_id: str, pages: list[ParsedPage]):
     return chunks
 
 
-def to_file_response(file: File) -> FileResponse:
+def to_file_response(file: File, *, file_url: str) -> FileResponse:
     return FileResponse(
         id=file.id,
         file_name=file.file_name,
+        file_url=file_url,
         updated_at=file.updated_at,
     )

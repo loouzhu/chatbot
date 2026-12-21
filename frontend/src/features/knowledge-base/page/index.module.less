@@ -52,22 +52,38 @@
 .fileList {
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
   border: 1px solid #ededeb;
   border-radius: 8px;
 }
 
+.fileList > li + li {
+  border-top: 1px solid #ededeb;
+}
+
 .fileRow {
   display: grid;
+  width: 100%;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 12px;
   row-gap: 4px;
   padding: 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.fileRow + .fileRow {
-  border-top: 1px solid #ededeb;
+.fileRow:hover {
+  background: #f5f7f6;
+}
+
+.fileRow:focus-visible {
+  outline: 2px solid #0b7a68;
+  outline-offset: -2px;
 }
 
 .fileIcon {
