@@ -1,0 +1,40 @@
+{"id": "fact-01", "question": "Python 的 input() 返回什么类型？如果要对输入做整数加法，先做什么？", "expected_answer": "input() 返回字符串。先用 int() 转成整数，再进行加法。", "expected_sources": ["Python基础语法.pdf"], "category": "basic_fact"}
+{"id": "fact-02", "question": "Python 的列表和元组在可变性上有什么区别？", "expected_answer": "列表可变，可以追加元素。元组不可变。两者都是有序序列。", "expected_sources": ["Python基础语法.pdf"], "category": "basic_fact"}
+{"id": "fact-03", "question": "天气和气候有什么区别？", "expected_answer": "天气描述短时间的大气状况。气候描述长期的天气统计特征。", "expected_sources": ["世界的气候特点.doc"], "category": "basic_fact"}
+{"id": "fact-04", "question": "气候常值通常用多少年的观测计算？文档提及的 NOAA 美国气候常值参考期是哪几年？", "expected_answer": "通常使用连续 30 年的观测。文档提及的参考期是 1991–2020 年。", "expected_sources": ["世界的气候特点.doc"], "category": "basic_fact"}
+{"id": "fact-05", "question": "热带雨林气候的气温和降水有什么特点？", "expected_answer": "热带雨林气候全年高温且各月湿润。", "expected_sources": ["世界的气候特点.doc"], "category": "basic_fact"}
+{"id": "fact-06", "question": "股票代表什么？普通股股东通常享有什么权利？", "expected_answer": "股票代表对公司的一部分所有权。普通股股东通常有表决权，也可能在公司决定分配时获得股息。", "expected_sources": ["股票入门指南.txt"], "category": "basic_fact"}
+{"id": "fact-07", "question": "持有股票的收益通常来自哪两部分？", "expected_answer": "价格变化和股息。", "expected_sources": ["股票入门指南.txt"], "category": "basic_fact"}
+{"id": "fact-08", "question": "分散投资主要降低什么风险？分散之后仍可能亏损吗？", "expected_answer": "主要降低集中在单一公司或行业的风险。市场整体下跌时，分散组合仍可能亏损。", "expected_sources": ["股票入门指南.txt"], "category": "basic_fact"}
+{"id": "term-01", "question": "执行 range(2, 8, 2) 的循环会依次得到哪些值？", "expected_answer": "依次得到 2、4、6。截止位置 8 不包含在内。", "expected_sources": ["Python基础语法.pdf"], "category": "exact_keyword"}
+{"id": "term-02", "question": "字典缺少 count 键时，d.get('count', 0) 有什么结果？", "expected_answer": "返回默认值 0。若改用 d['count']，则会触发 KeyError。", "expected_sources": ["Python基础语法.pdf"], "category": "exact_keyword"}
+{"id": "term-03", "question": "在 Python 中，finally 通常用来做什么？", "expected_answer": "执行收尾工作，离开 try 结构前会执行。", "expected_sources": ["Python基础语法.pdf"], "category": "exact_keyword"}
+{"id": "term-04", "question": "柯本代码 Csa 表示什么？对应的干湿季特点是什么？", "expected_answer": "Csa 是夏季炎热的地中海型气候，典型特征是夏季干热、冬季较湿润。", "expected_sources": ["世界的气候特点.doc"], "category": "exact_keyword"}
+{"id": "term-05", "question": "柯本代码 ET 对最暖月平均气温有什么要求？", "expected_answer": "最暖月平均气温至少 0°C 且低于 10°C，对应苔原气候。", "expected_sources": ["世界的气候特点.doc"], "category": "exact_keyword"}
+{"id": "term-06", "question": "股票中的 P/E 写全是什么？如何计算？", "expected_answer": "P/E 是 Price-to-Earnings Ratio（市盈率）。用每股股价除以每股收益 EPS。", "expected_sources": ["股票入门指南.txt"], "category": "exact_keyword"}
+{"id": "term-07", "question": "报价里 bid 是 19.98 元、ask 是 20.02 元，bid-ask spread 是多少？", "expected_answer": "价差等于 ask 减 bid，结果为 0.04 元。", "expected_sources": ["股票入门指南.txt"], "category": "exact_keyword"}
+{"id": "term-08", "question": "market order 和 limit order 分别对应哪类订单？", "expected_answer": "market order 是市价单，侧重尽快成交。limit order 是限价单，约束成交价格。", "expected_sources": ["股票入门指南.txt"], "category": "exact_keyword"}
+{"id": "steps-01", "question": "写一个输入整数的程序，遇到无效字符串后要提示用户重新输入。流程怎么写？", "expected_answer": "在循环里读取 input()，把 int() 转换放进 try。捕获 ValueError 后提示并重试，转换成功后结束循环。", "expected_sources": ["Python基础语法.pdf"], "category": "procedure"}
+{"id": "steps-02", "question": "用字典统计输入词序列的词频，并忽略空字符串，要依次做什么？", "expected_answer": "先建空字典 counts，再用 for 遍历。空字符串用 continue 跳过。其余词用 counts[word] = counts.get(word, 0) + 1 更新。", "expected_sources": ["Python基础语法.pdf"], "category": "procedure"}
+{"id": "steps-03", "question": "怎样在 Python 中定义一个函数，接收一组数字并求和？", "expected_answer": "用 def 声明函数并接收数字序列，令 total = 0，用 for 逐项累加，最后 return total。", "expected_sources": ["Python基础语法.pdf"], "category": "procedure"}
+{"id": "steps-04", "question": "拿到一地长期的月平均气温和降水后，怎样初步判断气候类型？", "expected_answer": "先核对参考期和当地季节，找出最冷月、最暖月和降水集中季节，计算年温差，再对照气候分类的气温和降水阈值。", "expected_sources": ["世界的气候特点.doc"], "category": "procedure"}
+{"id": "steps-05", "question": "怎么用 12 个月的平均气温算年温差？", "expected_answer": "从十二个月均温中找出最高值和最低值，用最高值减去最低值。", "expected_sources": ["世界的气候特点.doc"], "category": "procedure"}
+{"id": "steps-06", "question": "我最多愿意出 20 元买入某只股票，怎么选择订单并核对结果？", "expected_answer": "核对股票代码、买入方向和数量，选择买入限价单并填 20 元，确认有效期和费用后提交。再查看实际成交数量、价格及未成交状态。", "expected_sources": ["股票入门指南.txt"], "category": "procedure"}
+{"id": "steps-07", "question": "准备第一次下单，提交前后分别要检查什么？", "expected_answer": "提交前核对代码、方向、数量、订单类型、有效期和预估费用，必要时填写限价。提交后检查状态、实际成交数量和价格。", "expected_sources": ["股票入门指南.txt"], "category": "procedure"}
+{"id": "steps-08", "question": "如何按文档步骤检查自己的股票持仓是否太集中？", "expected_answer": "先明确能承受的亏损、资金使用期限和目标，再检查公司、行业和市场的集中程度，评估分散后的持仓与费用，并定期复查。", "expected_sources": ["股票入门指南.txt"], "category": "procedure"}
+{"id": "combo-01", "question": "'python'[1:4] 得到什么？如果还想拿到该切片的最后一个字符，用哪个索引？", "expected_answer": "得到 'yth'。对结果使用索引 -1 可得到 'h'。", "expected_sources": ["Python基础语法.pdf"], "category": "multi_hop"}
+{"id": "combo-02", "question": "两地纬度相近，一处沿海、一处远离海洋。哪一处年温差通常更小，为什么？", "expected_answer": "沿海通常更小。海洋储热能力较强，能缓和相近纬度地区的温度变化。", "expected_sources": ["世界的气候特点.doc"], "category": "multi_hop"}
+{"id": "combo-03", "question": "苔原和冰盖气候怎么用最暖月区分？若最暖月均温是 5°C，属于哪种？", "expected_answer": "ET 苔原的最暖月均温至少 0°C 且低于 10°C，EF 冰盖低于 0°C。5°C 符合 ET 的温度条件。", "expected_sources": ["世界的气候特点.doc"], "category": "multi_hop"}
+{"id": "combo-04", "question": "每股 50 元买入、55 元卖出，收到每股 2 元股息。忽略税费，总收益率是多少？收益来自哪两部分？", "expected_answer": "总收益率为 (55 - 50 + 2) ÷ 50 × 100% = 14%。收益包含 5 元价差与 2 元股息。", "expected_sources": ["股票入门指南.txt"], "category": "multi_hop"}
+{"id": "combo-05", "question": "某公司有 1 亿股已发行在外，股价 20 元，EPS 2 元。市值和市盈率各是多少？", "expected_answer": "市值为 20 亿元，市盈率为 10 倍。", "expected_sources": ["股票入门指南.txt"], "category": "multi_hop"}
+{"id": "combo-06", "question": "如果按气候资料选出最暖月，再用 Python 表示其月份，为什么列表下标 0 对应一月？若最暖值下标为 6 对应哪个月？", "expected_answer": "Python 列表从 0 开始。按一月至十二月顺序存放时，下标 0 对应一月，所以下标 6 对应七月。最暖月可由十二个月均温比较得出。", "expected_sources": ["世界的气候特点.doc", "Python基础语法.pdf"], "category": "multi_hop"}
+{"id": "combo-07", "question": "写 Python 代码计算市盈率时，股价和 EPS 用哪种除法？股价 15 元、EPS 2 元应得到几倍？", "expected_answer": "用 / 做真除法。P/E 等于股价除 EPS，15 / 2 得到 7.5 倍。", "expected_sources": ["股票入门指南.txt", "Python基础语法.pdf"], "category": "multi_hop"}
+{"id": "combo-08", "question": "要按年统计 Csa、Cfb 等气候类型出现次数，适合用什么 Python 容器？Csa 和 Cfb 各指什么？", "expected_answer": "用字典，以气候代码作键、出现次数作值。Csa 是夏季炎热的地中海型气候，Cfb 是常见的温带海洋性气候。", "expected_sources": ["Python基础语法.pdf", "世界的气候特点.doc"], "category": "multi_hop"}
+{"id": "vague-01", "question": "我想存几项东西以后再往里加，用什么比较合适？", "expected_answer": "若需要保留顺序并不断追加，使用 list 和 append()。如果需要按键找值可用 dict，只需要唯一元素则考虑 set。", "expected_sources": ["Python基础语法.pdf"], "category": "ambiguous"}
+{"id": "vague-02", "question": "我输进去一个数字怎么没法接着算？", "expected_answer": "如果通过 input() 读取，拿到的是字符串。计算整数前先用 int()，无效输入可用 except ValueError 处理。", "expected_sources": ["Python基础语法.pdf"], "category": "ambiguous"}
+{"id": "vague-03", "question": "为什么循环里少了我写在最后的那个数？", "expected_answer": "如果在用 range()，截止值 stop 不参与迭代。步长也决定哪些值能出现。", "expected_sources": ["Python基础语法.pdf"], "category": "ambiguous"}
+{"id": "vague-04", "question": "一个地方夏天很干很热，冬天却常下雨，这是什么类型？", "expected_answer": "提示地中海型气候，夏季炎热时可能是 Csa。精确分型需要核对各月气温和降水阈值。", "expected_sources": ["世界的气候特点.doc"], "category": "ambiguous"}
+{"id": "vague-05", "question": "山的这边总下雨，翻过去就干很多，这是怎么回事？", "expected_answer": "可能是雨影。湿润空气在迎风坡抬升冷却并降雨，越过山后在背风坡下沉变暖，背风一侧较干。", "expected_sources": ["世界的气候特点.doc"], "category": "ambiguous"}
+{"id": "vague-06", "question": "今天突然很冷，能说明当地气候已经变冷了吗？", "expected_answer": "单日低温是天气现象，判断气候是否变冷需要比较多年的气温统计。", "expected_sources": ["世界的气候特点.doc"], "category": "ambiguous"}
+{"id": "vague-07", "question": "我想尽快买到股票，又怕价格滑出去，怎么取舍？", "expected_answer": "市价单优先尽快成交，实际成交价可能偏离报价。若最高买入价是硬约束，用买入限价单，但可能部分成交或不成交。", "expected_sources": ["股票入门指南.txt"], "category": "ambiguous"}
+{"id": "vague-08", "question": "股票涨了，为什么有人的实际收益还会和涨幅不同？", "expected_answer": "股票的持有期收益还可能包含股息，实际收益也会受税费影响。文档的总收益率公式在忽略税费且无其他现金流时适用。", "expected_sources": ["股票入门指南.txt"], "category": "ambiguous"}

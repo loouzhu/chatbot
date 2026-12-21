@@ -43,7 +43,7 @@ async def upload_file(
         qdrant_service=qdrant_service,
     )
 
-
+# 获取所有文件
 @knowledge_base_router.get("/all-files", response_model=list[FileResponse])
 async def get_all_files(
     user: User = Depends(get_current_user),

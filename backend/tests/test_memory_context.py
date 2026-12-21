@@ -13,6 +13,7 @@ def memory(value, key=None, status="active"):
 class MemoryContextTests(unittest.IsolatedAsyncioTestCase):
     async def prepare(
         self, memories, *, summary=None, limit=2000, content="hello", chunks=(),
+        legacy_payload=False,
     ):
         conversation = SimpleNamespace(
             id="conversation", summary=summary,
@@ -37,7 +38,14 @@ class MemoryContextTests(unittest.IsolatedAsyncioTestCase):
             context_window=limit + 100, max_output_len=100, model="test"
         )
         points = [
-            SimpleNamespace(payload={"chunk_id": str(index), "file_id": "file"})
+            SimpleNamespace(
+                id=str(index),
+                payload=(
+                    {"chunk_id": str(index), "file_id": "file"}
+                    if legacy_payload
+                    else {"knowledge_base_id": None, "file_id": "file"}
+                ),
+            )
             for index, _ in enumerate(chunks)
         ]
         qdrant = SimpleNamespace(
@@ -115,16 +123,21 @@ class MemoryContextTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.rest_token, 0)
 
     async def test_knowledge_skips_oversized_chunk_and_counts_against_history(self):
-        result = await self.prepare(
-            [], limit=19, chunks=("abc", "oversize hit", "another hit")
-        )
-        self.assertEqual(
-            [m.content for m in result.messages], ["abc", "another hit", "hello"]
-        )
-        self.assertEqual([m.role for m in result.messages], [
-            MessageRole.SYSTEM, MessageRole.SYSTEM, MessageRole.USER,
-        ])
-        self.assertEqual(result.rest_token, 0)
+        for legacy_payload in (False, True):
+            with self.subTest(legacy_payload=legacy_payload):
+                result = await self.prepare(
+                    [], limit=19, chunks=("abc", "oversize hit", "another hit"),
+                    legacy_payload=legacy_payload,
+                )
+                self.assertEqual(
+                    [message.content for message in result.messages],
+                    ["abc", "another hit", "hello"],
+                )
+                self.assertEqual(
+                    [message.role for message in result.messages],
+                    [MessageRole.SYSTEM, MessageRole.SYSTEM, MessageRole.USER],
+                )
+                self.assertEqual(result.rest_token, 0)
 
 
 if __name__ == "__main__":

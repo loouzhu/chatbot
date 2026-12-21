@@ -63,10 +63,12 @@ class KnowledgeBaseFileRepository:
         file: File,
         *,
         chunks: list[tuple[str, int | None]],
+        knowledge_base_id: str | None = None,
     ) -> list[Chunk]:
         records = [
             Chunk(
                 file_id=file.id,
+                knowledge_base_id=knowledge_base_id,
                 chunk_index=index,
                 content=content,
                 page_number=page_number,

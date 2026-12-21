@@ -389,7 +389,7 @@ class ChatService:
             if payload is None:
                 continue
 
-            chunk_id = payload.get("chunk_id")
+            chunk_id = point.id
             file_id = payload.get("file_id")
             if not isinstance(chunk_id, str) or not isinstance(file_id, str):
                 continue

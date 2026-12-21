@@ -68,8 +68,8 @@ async def upload(
 
         chunks = await repository.store_chunks(
             file_metadata,
-            chunks=[
-                (file_chunk.page_content, file_chunk.metadata["page"])
+            chunks=[(file_chunk.page_content, file_chunk.metadata["page"])
+                
                 for file_chunk in file_chunks
             ],
         )
