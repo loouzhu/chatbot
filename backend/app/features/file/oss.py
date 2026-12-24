@@ -21,7 +21,8 @@ class OSSService:
     # 原始对象存储
     async def store_origin_file(self, file, object_name: str):
         """
-        file: 文件二进制流\n
+        file: 文件二进制流
+
         object_name: OSS 对象路径
         """
         try:

@@ -40,12 +40,12 @@ from app.features.chat.schema import (
 from app.features.chat.utils import require_conversation_access
 from app.features.file.attachment.repository import AttachmentRepository
 from app.features.file.attachment.schema import FileParseStatus, FileUploadStatus
-from app.features.file.knowledge_base.qdrant import QDrantService
 from app.features.file.knowledge_base.repository import KnowledgeBaseChunkRepository
 from app.features.file.knowledge_base.service import (
     can_access_knowledge_base_file,
     content_embedding,
 )
+from app.features.file.qdrant import QDrantService
 from app.integrations.llm.base import LLMClient, LLMException, LLMMessage
 from app.integrations.llm.deepseek.client import DeepSeekProvider
 from app.integrations.llm.deepseek.deepseek_v4_tokenizer.deepseek_tokenizer import (
@@ -335,7 +335,7 @@ class ChatService:
     async def _prepare_long_term_memory(
         self, user_id: str, memory_budget: int
     ) -> tuple[LLMMessage | None, int]:
-        """Format nonempty, unique active memories within the allocated budget."""
+        """在分配的预算范围内，对非空且唯一的活跃记忆进行格式化"""
         long_term_memory = await self.repository.get_long_term_memory(user_id=user_id)
         memory_facts: list[dict[str, str | None]] = []
         seen_facts: set[tuple[str | None, str]] = set()

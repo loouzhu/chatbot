@@ -50,7 +50,6 @@ class QDrantService:
                     id=chunk.id,
                     vector=vector,
                     payload={
-                        "knowledge_base_id": chunk.knowledge_base_id,
                         "file_id": chunk.file_id,
                         "page": chunk.page_number,
                     },

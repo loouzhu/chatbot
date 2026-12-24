@@ -14,10 +14,10 @@ from app.core.exceptions import AppException
 from app.db.session import SessionLocal
 from app.features.file.file import file_parse, get_file_type
 from app.features.file.knowledge_base.model import File
-from app.features.file.knowledge_base.qdrant import VECTOR_DIMENSION, QDrantService
 from app.features.file.knowledge_base.repository import KnowledgeBaseFileRepository
 from app.features.file.knowledge_base.schema import FileResponse
 from app.features.file.oss import OSSService
+from app.features.file.qdrant import VECTOR_DIMENSION, QDrantService
 from app.features.file.schema import ParsedPage
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -68,8 +68,8 @@ async def upload(
 
         chunks = await repository.store_chunks(
             file_metadata,
-            chunks=[(file_chunk.page_content, file_chunk.metadata["page"])
-                
+            chunks=[
+                (file_chunk.page_content, file_chunk.metadata["page"])
                 for file_chunk in file_chunks
             ],
         )

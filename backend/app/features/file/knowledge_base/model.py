@@ -66,7 +66,6 @@ class Chunk(Base):
     file_id: Mapped[str] = mapped_column(
         ForeignKey("file.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    knowledge_base_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)

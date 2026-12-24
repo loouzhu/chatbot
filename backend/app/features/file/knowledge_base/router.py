@@ -6,10 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.features.auth.dependence import get_current_user
 from app.features.auth.model import User
-from app.features.file.knowledge_base.qdrant import QDrantService
 from app.features.file.knowledge_base.schema import FileResponse
 from app.features.file.knowledge_base.service import get_knowledge_base_files, upload
 from app.features.file.oss import OSSService
+from app.features.file.qdrant import QDrantService
 
 knowledge_base_router = APIRouter(prefix="/rag", tags=["Rag"])
 
@@ -42,6 +42,7 @@ async def upload_file(
         oss_service=oss_service,
         qdrant_service=qdrant_service,
     )
+
 
 # 获取所有文件
 @knowledge_base_router.get("/all-files", response_model=list[FileResponse])

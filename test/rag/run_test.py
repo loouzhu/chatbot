@@ -21,7 +21,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / "backend"))
 from app.features.chat.constant import MessageRole
 from app.features.chat.llm_events import Completed, Delta, Failed, stream_llm_events
 from app.features.file.file import file_parse
-from app.features.file.knowledge_base.qdrant import VECTOR_DIMENSION
+from app.features.file.qdrant import VECTOR_DIMENSION
 from app.features.file.knowledge_base.service import (
     EMBEDDING_BATCH_SIZE,
     MAX_FILE_SIZE,
